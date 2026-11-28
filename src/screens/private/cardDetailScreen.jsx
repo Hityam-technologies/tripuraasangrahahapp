@@ -25,7 +25,7 @@ import colours from '../../assets/colours';
 import { dash } from '../../lib/text';
 import TryOnConfirmModal from '../../components/tryOnConfirmModal';
 import { ButtonSpinner, SectionLoader } from '../../components/loadingSpinner';
-import { useWishlist } from '../../context/wishlistContext';
+import { useWishlist } from '../../context/wardrobeContext';
 import { useCart } from '../../context/cartContext';
 import { useCatalog } from '../../context/catalogContext';
 import { apiCall } from '../../api/client';
@@ -107,13 +107,7 @@ function ZoomableImage({ source, width, height, isActive, onZoomChange }) {
   const pinchStartCenter = useRef({ x: 0, y: 0 });
   const panStart = useRef({ x: 0, y: 0 });
 
-  useEffect(() => {
-    if (!isActive) {
-      resetZoom(false);
-    }
-  }, [isActive]);
-
-  const resetZoom = (animated = true) => {
+  const resetZoom = useCallback((animated = true) => {
     currentScale.current = 1;
     currentPan.current = { x: 0, y: 0 };
     isPinching.current = false;
@@ -139,7 +133,13 @@ function ZoomableImage({ source, width, height, isActive, onZoomChange }) {
       scale.setValue(1);
       pan.setValue({ x: 0, y: 0 });
     }
-  };
+  }, [onZoomChange, pan, scale]);
+
+  useEffect(() => {
+    if (!isActive) {
+      resetZoom(false);
+    }
+  }, [isActive, resetZoom]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -381,16 +381,21 @@ function CardDetailScreen({ navigation, route }) {
     return [...fixed, ...custom];
   }, [currentProduct]);
 
+  const hasFallbackRef = useRef(Boolean(initialFallback));
+  const hasProductRef = useRef(Boolean(currentProduct));
+  hasFallbackRef.current = Boolean(initialFallback);
+  hasProductRef.current = Boolean(currentProduct);
+
   // Fetch full saree details only when this detail screen opens
   useEffect(() => {
     let live = true;
-    if (!sareeId && !initialFallback) {
+    if (!sareeId && !hasFallbackRef.current) {
       setDetailLoading(false);
       setDetailError('This saree could not be found.');
       return undefined;
     }
 
-    if (!currentProduct) {
+    if (!hasProductRef.current) {
       setDetailLoading(true);
     }
     setDetailError('');
@@ -406,7 +411,7 @@ function CardDetailScreen({ navigation, route }) {
           if (result.success && row) {
             setCurrentProduct(presentSaree(row));
             setDetailError('');
-          } else if (!currentProduct) {
+          } else if (!hasProductRef.current) {
             setDetailError(
               result.error?.message || 'Saree details could not be loaded.',
             );
@@ -414,7 +419,7 @@ function CardDetailScreen({ navigation, route }) {
           setDetailLoading(false);
         })
         .catch(() => {
-          if (live && !currentProduct) {
+          if (live && !hasProductRef.current) {
             setDetailError('Saree details could not be loaded.');
             setDetailLoading(false);
           }
@@ -524,13 +529,18 @@ function CardDetailScreen({ navigation, route }) {
     }, [isFullScreenModal, handleClose, animProgress]),
   );
 
+  const activeImageIdxRef = useRef(activeImageIdx);
+  const screenWidthRef = useRef(screenWidth);
+  activeImageIdxRef.current = activeImageIdx;
+  screenWidthRef.current = screenWidth;
+
   // Sync scroll position when opening full-screen modal
   useEffect(() => {
     if (isFullScreenModal) {
       setModalZoomScale(1);
       setTimeout(() => {
         modalScrollRef.current?.scrollTo({
-          x: activeImageIdx * screenWidth,
+          x: activeImageIdxRef.current * screenWidthRef.current,
           animated: false,
         });
       }, 50);

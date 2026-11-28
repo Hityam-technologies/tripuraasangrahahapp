@@ -37,7 +37,7 @@ function categorizeItem(item) {
 
 function FaqScreen({ navigation }) {
   const { faq, loading } = useCatalog();
-  const items = Array.isArray(faq) ? faq : [];
+  const items = useMemo(() => (Array.isArray(faq) ? faq : []), [faq]);
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const isSmallDevice = screenWidth < 375;

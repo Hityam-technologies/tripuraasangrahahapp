@@ -31,7 +31,7 @@ const Requirement = ({ ok, label }) => (
     <Icon
       name={ok ? 'checkmark-circle' : 'ellipse-outline'}
       size={14}
-      color={ok ? colours.primary : '#9CA3AF'}
+      color={ok ? colours.saffron : '#9CA3AF'}
       style={{ marginRight: 4 }}
     />
     <Text
@@ -611,7 +611,7 @@ function RegistrationScreen({ navigation, route }) {
               onPress={handleRegister}
               className="w-full rounded-2xl h-14 items-center justify-center mb-4 shadow-md"
               style={{
-                backgroundColor: colours.primary,
+                backgroundColor: colours.saffron,
                 opacity: submitting ? 0.85 : 1,
               }}>
               {submitting ? (
@@ -631,7 +631,7 @@ function RegistrationScreen({ navigation, route }) {
               Already have an account?{' '}
               <Text
                 className="font-manrope-bold text-sm leading-[22px]"
-                style={{ color: colours.primary }}>
+                style={{ color: colours.saffron }}>
                 Sign In
               </Text>
             </Text>
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   referralLinkText: {
     fontFamily: 'Manrope-Bold',
     fontSize: 12.5,
-    color: colours.primary || '#BF5B21',
+    color: colours.saffron,
     textDecorationLine: 'underline',
   },
   referralSuccessCard: {
@@ -823,13 +823,13 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   redeemBtn: {
-    backgroundColor: colours.primary || '#BF5B21',
+    backgroundColor: colours.saffron,
     borderRadius: 16,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 16,
-    shadowColor: colours.primary || '#BF5B21',
+    shadowColor: colours.saffron,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,

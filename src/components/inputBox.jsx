@@ -41,7 +41,7 @@ const InputBox = ({
   const borderColor = error
     ? '#EF4444'
     : isFocused
-      ? colours.primary
+      ? colours.saffron
       : colours.inputBorder;
   const boxBg = error ? '#FEF2F2' : colours.inputBg;
 
@@ -63,7 +63,7 @@ const InputBox = ({
             <Icon
               name={iconName}
               size={20}
-              color={error ? '#EF4444' : isFocused ? colours.primary : '#8C7E72'}
+              color={error ? '#EF4444' : isFocused ? colours.saffron : '#8C7E72'}
             />
           </View>
         ) : null}
@@ -84,8 +84,8 @@ const InputBox = ({
             keyboardType={keyboardType}
             autoCapitalize={autoCapitalize}
             blurOnSubmit={false}
-            selectionColor={colours.primary}
-            cursorColor={colours.primary}
+            selectionColor={colours.saffron}
+            cursorColor={colours.saffron}
             underlineColorAndroid="transparent"
             autoComplete="off"
             importantForAutofill="no"

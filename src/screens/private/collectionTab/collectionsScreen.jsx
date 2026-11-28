@@ -25,7 +25,7 @@ import TryOnConfirmModal from '../../../components/tryOnConfirmModal';
 import CartHeaderButton from '../../../components/cartHeaderButton';
 import { ButtonSpinner, SectionLoader } from '../../../components/loadingSpinner';
 import { useTabBar } from '../../../context/tabBarContext';
-import { useWishlist } from '../../../context/wishlistContext';
+import { useWishlist } from '../../../context/wardrobeContext';
 import { useCart } from '../../../context/cartContext';
 import { SORT_OPTIONS, QUICK_CHIPS } from '../../../data';
 import { useCatalog } from '../../../context/catalogContext';
@@ -93,15 +93,16 @@ function CollectionsScreen({ navigation, route }) {
   const [quickViewImageIndex, setQuickViewImageIndex] = useState(0);
   const mainScrollRef = useRef(null);
 
+  const selectedProductId = selectedProduct?.id;
   useEffect(() => {
-    if (!selectedProduct) {
+    if (!selectedProductId) {
       setSheetReady(false);
       return undefined;
     }
     setSheetReady(false);
     const timer = setTimeout(() => setSheetReady(true), 280);
     return () => clearTimeout(timer);
-  }, [selectedProduct?.id]);
+  }, [selectedProductId]);
 
   // Sync route params when navigated with a product or category (from Home)
   useEffect(() => {

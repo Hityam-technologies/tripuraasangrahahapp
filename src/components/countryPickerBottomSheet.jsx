@@ -83,8 +83,8 @@ const CountryPickerBottomSheet = ({
           onChangeText={setSearchQuery}
           autoCapitalize="none"
           autoCorrect={false}
-          selectionColor={colours.primary}
-          cursorColor={colours.primary}
+          selectionColor={colours.saffron}
+          cursorColor={colours.saffron}
           underlineColorAndroid="transparent"
           autoComplete="off"
           importantForAutofill="no"
@@ -122,7 +122,7 @@ const CountryPickerBottomSheet = ({
                 borderRadius: 12,
                 borderBottomWidth: 1,
                 borderBottomColor: '#F3F4F6',
-                backgroundColor: isSelected ? (colours.primarySoft || '#FDF9F0') : '#FFFFFF',
+                backgroundColor: isSelected ? colours.saffronSoft : '#FFFFFF',
               }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                 <Text style={{ fontSize: 22, marginRight: 12 }}>{item.flag}</Text>
@@ -139,7 +139,7 @@ const CountryPickerBottomSheet = ({
                 style={{
                   fontFamily: 'Manrope-Bold',
                   fontSize: 15,
-                  color: colours.primary || '#BF5B21',
+                  color: colours.saffron,
                 }}>
                 {item.code}
               </Text>

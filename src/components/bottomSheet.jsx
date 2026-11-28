@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -37,6 +37,8 @@ function BottomSheet({
   children,
   maxHeight = '85%',
   showHandle = true,
+  dismissible = true,
+  showCloseButton,
   contentContainerStyle,
 }) {
   const insets = useSafeAreaInsets();
@@ -45,8 +47,18 @@ function BottomSheet({
 
   // Track if Modal is active in the native tree
   const [modalVisible, setModalVisible] = useState(visible);
+  const modalVisibleRef = useRef(visible);
+  const onCloseRef = useRef(onClose);
   const isClosingRef = useRef(false);
   const isAnimatingRef = useRef(false);
+
+  useEffect(() => {
+    modalVisibleRef.current = modalVisible;
+  }, [modalVisible]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Single unified animation progress value (0 = closed, 1 = fully open)
   const animProgress = useRef(new Animated.Value(0)).current;
@@ -74,7 +86,7 @@ function BottomSheet({
   });
 
   // Unified entrance animation
-  const animateOpen = () => {
+  const animateOpen = useCallback(() => {
     if (isAnimatingRef.current) return;
     isAnimatingRef.current = true;
     isClosingRef.current = false;
@@ -88,10 +100,10 @@ function BottomSheet({
     }).start(() => {
       isAnimatingRef.current = false;
     });
-  };
+  }, [animProgress]);
 
   // Unified exit animation
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     Keyboard.dismiss();
     if (isClosingRef.current) return;
     isClosingRef.current = true;
@@ -106,10 +118,10 @@ function BottomSheet({
       if (finished) {
         isClosingRef.current = false;
         setModalVisible(false);
-        onClose?.();
+        onCloseRef.current?.();
       }
     });
-  };
+  }, [animProgress]);
 
   // Watch visible prop
   useEffect(() => {
@@ -118,23 +130,25 @@ function BottomSheet({
       requestAnimationFrame(() => {
         animateOpen();
       });
-    } else if (modalVisible && !isClosingRef.current) {
+    } else if (modalVisibleRef.current && !isClosingRef.current) {
       handleClose();
     }
-  }, [visible]);
+  }, [visible, animateOpen, handleClose]);
 
   // PanResponder for smooth drag-down dismissal
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy > 4,
+      onStartShouldSetPanResponder: () => dismissible,
+      onMoveShouldSetPanResponder: (_, gestureState) => dismissible && gestureState.dy > 4,
       onPanResponderMove: (_, gestureState) => {
+        if (!dismissible) return;
         if (gestureState.dy > 0) {
           const progress = Math.max(0, 1 - gestureState.dy / 240);
           animProgress.setValue(progress);
         }
       },
       onPanResponderRelease: (_, gestureState) => {
+        if (!dismissible) return;
         if (gestureState.dy > 65 || gestureState.vy > 0.45) {
           handleClose();
         } else {
@@ -149,6 +163,8 @@ function BottomSheet({
     }),
   ).current;
 
+  const canShowClose = showCloseButton !== undefined ? showCloseButton : dismissible;
+
   if (!visible && !modalVisible) {
     return null;
   }
@@ -160,7 +176,7 @@ function BottomSheet({
       transparent={true}
       statusBarTranslucent={true}
       supportedOrientations={['portrait']}
-      onRequestClose={handleClose}
+      onRequestClose={dismissible ? handleClose : () => {}}
       onShow={() => {
         if (!isAnimatingRef.current && !isClosingRef.current) {
           animateOpen();
@@ -179,10 +195,10 @@ function BottomSheet({
 
         {/* 2. Top Backdrop Dismiss Area (fills 100% of space above the sheet card) */}
         <TouchableWithoutFeedback
-          onPress={handleClose}
-          accessible={true}
-          accessibilityRole="button"
-          accessibilityLabel="Close bottom sheet">
+          onPress={dismissible ? handleClose : undefined}
+          accessible={dismissible}
+          accessibilityRole={dismissible ? 'button' : undefined}
+          accessibilityLabel={dismissible ? 'Close bottom sheet' : undefined}>
           <View style={styles.topBackdropTouchArea} />
         </TouchableWithoutFeedback>
 
@@ -203,21 +219,27 @@ function BottomSheet({
           {showHandle && (
             <View style={styles.handleArea}>
               {/* Drag Handle Bar */}
-              <View {...panResponder.panHandlers} style={styles.dragPillWrapper}>
+              <View
+                {...(dismissible ? panResponder.panHandlers : {})}
+                style={styles.dragPillWrapper}>
                 <View style={styles.handleBar} />
               </View>
 
               {/* Title & Close Button Row */}
-              <View style={styles.headerRow}>
-                <Text style={[styles.titleText, titleStyle]}>{title || ''}</Text>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={handleClose}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.closeBtn}>
-                  <Icon name="close" size={16} color="#5C554B" />
-                </TouchableOpacity>
-              </View>
+              {(title || canShowClose) && (
+                <View style={styles.headerRow}>
+                  <Text style={[styles.titleText, titleStyle]}>{title || ''}</Text>
+                  {canShowClose && (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={handleClose}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={styles.closeBtn}>
+                      <Icon name="close" size={16} color="#5C554B" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
             </View>
           )}
 

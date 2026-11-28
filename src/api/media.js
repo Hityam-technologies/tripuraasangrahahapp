@@ -2,12 +2,81 @@
  * ImageKit answers a .jpg link with a WebP file when the phone asks for one.
  * The card then draws a blank box. Force a JPEG so the bytes match the link.
  */
-function catalogImageUrl(url) {
+export function catalogImageUrl(url) {
   if (typeof url !== 'string' || !/^https?:\/\/ik\.imagekit\.io\//.test(url)) return url;
   if (/[?&]tr=[^#]*f-jpg/.test(url)) return url;
   if (/[?&]tr=/.test(url)) return url.replace(/([?&]tr=)/, '$1f-jpg,');
   const join = url.includes('?') ? '&' : '?';
   return `${url}${join}tr=f-jpg,w-900,c-at_max,q-80`;
+}
+
+function stripImageKitTransform(url) {
+  let next = String(url || '').trim();
+  next = next.replace(
+    /^(https?:\/\/ik\.imagekit\.io\/[^/]+)\/tr:[^/]+(\/.*)$/i,
+    '$1$2',
+  );
+  const [withoutHash, hash] = next.split('#');
+  const cleaned = withoutHash
+    .replace(/([?&])tr=[^&]*/gi, '$1')
+    .replace(/\?&/, '?')
+    .replace(/[?&]$/, '')
+    .replace(/\?&/, '?');
+  return hash !== undefined ? `${cleaned}#${hash}` : cleaned;
+}
+
+/**
+ * Deliver unmodified original quality from ImageKit (bypassing automatic
+ * video/image compression and format re-encoding), while leaving external URLs
+ * and adaptive streaming manifests (.m3u8 / .mpd) untouched.
+ */
+export function originalMediaUrl(url) {
+  if (typeof url !== 'string') return url;
+  const trimmed = url.trim();
+  if (!/^https?:\/\/ik\.imagekit\.io\//i.test(trimmed)) return trimmed;
+  if (/\.(m3u8|mpd)([?#]|$)/i.test(trimmed)) return trimmed;
+
+  const base = stripImageKitTransform(trimmed);
+  const [withoutHash, hash] = base.split('#');
+  const join = withoutHash.includes('?') ? '&' : '?';
+  const next = `${withoutHash}${join}tr=orig-true`;
+  return hash !== undefined ? `${next}#${hash}` : next;
+}
+
+/**
+ * Phone-safe hero reel URL. Prefer H.264 MP4 from ImageKit so Android/iOS
+ * players can open the admin upload instead of falling back to the bundled clip.
+ */
+export function heroVideoUrl(url, variant = 'compat') {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (!/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (!/^https?:\/\/ik\.imagekit\.io\//i.test(trimmed)) return trimmed;
+  if (/\.(m3u8|mpd)([?#]|$)/i.test(trimmed)) return trimmed;
+
+  const base = stripImageKitTransform(trimmed);
+  const [withoutHash, hash] = base.split('#');
+  const join = withoutHash.includes('?') ? '&' : '?';
+  const transform = variant === 'original'
+    ? 'tr=orig-true'
+    : variant === 'raw'
+      ? ''
+      : 'tr=f-mp4,q-80,vc-h264';
+  const next = transform ? `${withoutHash}${join}${transform}` : withoutHash;
+  return hash !== undefined ? `${next}#${hash}` : next;
+}
+
+/**
+ * Still frame to show while the hero reel buffers.
+ * Only uses an explicit poster image URL from admin (ImageKit video thumbnails
+ * are not available on every account, so we never invent a broken thumbnail link).
+ */
+export function heroPosterUrl(posterUrl) {
+  if (typeof posterUrl === 'string' && /^https?:\/\//i.test(posterUrl.trim())) {
+    return catalogImageUrl(posterUrl.trim());
+  }
+  return '';
 }
 
 /** Accept a bundled require() number or an API url. */

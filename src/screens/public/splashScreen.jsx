@@ -1,14 +1,14 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
   Image,
   StatusBar,
   useWindowDimensions,
-  View,
 } from 'react-native';
 import GradientBackground from '../../components/gradientBackground';
 import { useAuth } from '../../context/authContext';
+import { useNetwork } from '../../context/networkContext';
 
 /**
  * SplashScreen
@@ -20,6 +20,7 @@ import { useAuth } from '../../context/authContext';
  */
 function SplashScreen({ navigation }) {
   const { user, ready, forceUpdate } = useAuth();
+  const { isOffline } = useNetwork();
   const { width: screenWidth } = useWindowDimensions();
   const isSmallDevice = screenWidth < 375;
 
@@ -50,7 +51,32 @@ function SplashScreen({ navigation }) {
     ]).start();
   }, [fadeAnim, scaleAnim]);
 
-  // 2. Keep displaying until loading is ready (with a smooth minimum duration), then fade away
+  const navigateAway = useCallback((targetScreen) => {
+    if (hasNavigatedRef.current) return;
+    hasNavigatedRef.current = true;
+
+    // Smooth fade-away animation
+    Animated.parallel([
+      Animated.timing(containerOpacity, {
+        toValue: 0,
+        duration: 550,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1.05,
+        duration: 550,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        navigation?.reset?.({ index: 0, routes: [{ name: targetScreen }] });
+      }
+    });
+  }, [containerOpacity, scaleAnim, navigation]);
+
+  // 2. Keep displaying until loading is ready (with a smooth minimum duration), then navigate
   useEffect(() => {
     if (!ready) return undefined;
 
@@ -59,33 +85,25 @@ function SplashScreen({ navigation }) {
     const wait = Math.max(0, 1600 - elapsed);
 
     const timer = setTimeout(() => {
-      if (hasNavigatedRef.current) return;
-      hasNavigatedRef.current = true;
+      // 1. Logged in user: proceed to MainTabs (supports offline access with cached session)
+      if (user && !forceUpdate) {
+        navigateAway('MainTabs');
+        return;
+      }
 
-      // Smooth fade-away animation
-      Animated.parallel([
-        Animated.timing(containerOpacity, {
-          toValue: 0,
-          duration: 550,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1.05,
-          duration: 550,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]).start(({ finished }) => {
-        if (finished) {
-          const targetScreen = user && !forceUpdate ? 'MainTabs' : 'Login';
-          navigation?.reset?.({ index: 0, routes: [{ name: targetScreen }] });
-        }
-      });
+      // 2. Unauthenticated user opening app without internet:
+      // Stay on Splash screen with the No Internet modal instead of dumping to a non-functional Login screen.
+      // Once internet reconnects or retry succeeds, isOffline becomes false and this effect will trigger navigation.
+      if (isOffline) {
+        return;
+      }
+
+      // 3. Unauthenticated user with working network: navigate to Login
+      navigateAway('Login');
     }, wait);
 
     return () => clearTimeout(timer);
-  }, [ready, user, forceUpdate, containerOpacity, scaleAnim, navigation]);
+  }, [ready, user, forceUpdate, isOffline, navigateAway]);
 
   return (
     <GradientBackground idPrefix="splash_" className="flex-1">

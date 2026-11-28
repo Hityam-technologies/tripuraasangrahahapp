@@ -58,9 +58,44 @@ export function setAccessToken(token) {
   accessToken = token || null;
 }
 
+export async function saveCachedUser(user) {
+  const Keychain = keychain();
+  if (!Keychain) return;
+  if (user) {
+    try {
+      await Keychain.setGenericPassword('user_profile', JSON.stringify(user), {
+        service: 'tripuraa.user',
+      });
+    } catch {
+      // ignore
+    }
+  } else {
+    try {
+      await Keychain.resetGenericPassword({ service: 'tripuraa.user' });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function loadCachedUser() {
+  const Keychain = keychain();
+  if (!Keychain) return null;
+  try {
+    const creds = await Keychain.getGenericPassword({ service: 'tripuraa.user' });
+    if (creds?.password) {
+      return JSON.parse(creds.password);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function clearSession() {
   accessToken = null;
   await saveRefreshToken(null);
+  await saveCachedUser(null);
 }
 
 api.interceptors.request.use((config) => {
@@ -79,6 +114,9 @@ async function refreshOnce() {
       .then(async (response) => {
         accessToken = response.data?.data?.accessToken || null;
         await saveRefreshToken(response.data?.data?.refreshToken);
+        if (response.data?.data?.user) {
+          await saveCachedUser(response.data?.data?.user);
+        }
         return response.data?.data || null;
       })
       .catch(() => null)
@@ -167,9 +205,22 @@ export async function apiCall(method, url, data, config = {}) {
 
 export async function restoreSession() {
   const stored = await loadRefreshToken();
+  const cachedUser = await loadCachedUser();
   if (!stored) return null;
   const next = await refreshOnce();
-  return next || null;
+  if (next?.user) {
+    await saveCachedUser(next.user);
+    return next;
+  }
+  if (cachedUser) {
+    return {
+      accessToken: null,
+      refreshToken: stored,
+      user: cachedUser,
+      isOfflineSession: true,
+    };
+  }
+  return null;
 }
 
 export { api };

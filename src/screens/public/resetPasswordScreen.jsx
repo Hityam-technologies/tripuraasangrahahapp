@@ -61,7 +61,7 @@ function ResetPasswordScreen({ navigation, route }) {
             onPress={handleSave}
             disabled={loading}
             className="w-full rounded-2xl h-14 items-center justify-center mt-6"
-            style={{ backgroundColor: colours.primary, opacity: loading ? 0.85 : 1 }}>
+            style={{ backgroundColor: colours.saffron, opacity: loading ? 0.85 : 1 }}>
             {loading ? (
               <ButtonSpinner />
             ) : (

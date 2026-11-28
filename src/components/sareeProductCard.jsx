@@ -4,7 +4,6 @@ import {
   Easing,
   Image,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -275,14 +274,13 @@ function SareeProductCard({
   showRemoveButton = false,
   style,
 }) {
-  if (!product) return null;
-
-  const imageList =
-    Array.isArray(product.images) && product.images.length > 0
+  const imageList = product
+    ? (Array.isArray(product.images) && product.images.length > 0
       ? product.images
       : product.image
         ? [product.image]
-        : [];
+        : [])
+    : [];
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [imageWidth, setImageWidth] = useState(cardWidth || 0);
@@ -295,12 +293,14 @@ function SareeProductCard({
   // Instantly resets scroll offset to slide 0 when cardWidth / view mode changes,
   // preventing images from getting stuck in between slides.
   useEffect(() => {
-    if (cardWidth && Math.abs(cardWidth - imageWidth) > 1) {
-      setImageWidth(cardWidth);
+    if (cardWidth) {
+      setImageWidth((prev) => (Math.abs(cardWidth - prev) > 1 ? cardWidth : prev));
     }
     setActiveImageIndex(0);
     scrollRef.current?.scrollTo?.({ x: 0, animated: false });
   }, [cardWidth]);
+
+  if (!product) return null;
 
   const handleScroll = (event) => {
     const offsetX = event.nativeEvent.contentOffset.x;

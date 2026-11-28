@@ -4,31 +4,17 @@ import { useAuth } from './authContext';
 
 const OrdersContext = createContext(null);
 
-const DEFAULT_ADDRESSES = [
-  {
-    id: 'addr-1',
-    fullName: 'Priya Sharma',
-    phone: '+91 98765 43210',
-    addressLine1: 'Plot No. 42, Road No. 10',
-    addressLine2: '',
-    city: 'Hyderabad',
-    state: 'Telangana',
-    postalCode: '500034',
-    isDefault: true,
-  },
-];
-
 export function OrdersProvider({ children }) {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
-  const [savedAddresses, setSavedAddresses] = useState(DEFAULT_ADDRESSES);
-  const [selectedAddressId, setSelectedAddressId] = useState('addr-1');
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
 
   const refreshOrders = useCallback(async () => {
     if (!user) {
       setOrders([]);
-      setSavedAddresses(DEFAULT_ADDRESSES);
-      setSelectedAddressId('addr-1');
+      setSavedAddresses([]);
+      setSelectedAddressId(null);
       return;
     }
     const [orderResult, addressResult] = await Promise.all([
@@ -38,11 +24,9 @@ export function OrdersProvider({ children }) {
     if (orderResult.success) setOrders(orderResult.data || []);
     if (addressResult.success) {
       const rows = addressResult.data || [];
-      if (rows.length > 0) {
-        setSavedAddresses(rows);
-        const selected = rows.find((row) => row.isDefault) || rows[0];
-        setSelectedAddressId(selected?.id || null);
-      }
+      setSavedAddresses(rows);
+      const selected = rows.find((row) => row.isDefault) || rows[0];
+      setSelectedAddressId(selected?.id || null);
     }
   }, [user]);
 

@@ -21,7 +21,7 @@ function messageFor(notice) {
   return text;
 }
 
-function MaintenanceScreen({ notice }) {
+function MaintenanceScreen({ title = 'Under maintenance', notice }) {
   const insets = useSafeAreaInsets();
 
   const closeApp = () => {
@@ -54,7 +54,7 @@ function MaintenanceScreen({ notice }) {
               accessibilityLabel="Tripuraa Sangrahah Logo"
             />
           </View>
-          <Text style={styles.title}>Under maintenance</Text>
+          <Text style={styles.title}>{title}</Text>
           <Text style={styles.notice}>{messageFor(notice)}</Text>
         </View>
 
@@ -116,10 +116,10 @@ const styles = StyleSheet.create({
   button: {
     height: 56,
     borderRadius: 18,
-    backgroundColor: colours.primary,
+    backgroundColor: colours.saffron,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colours.primaryDark,
+    shadowColor: colours.saffron,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
     shadowRadius: 14,

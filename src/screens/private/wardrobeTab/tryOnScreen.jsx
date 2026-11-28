@@ -65,6 +65,19 @@ function TryOnScreen({ navigation, route }) {
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const scanAnim = useRef(new Animated.Value(0)).current;
 
+  // Trigger simulated AI drape laser scanning animation
+  const triggerDrapeScan = useCallback(() => {
+    setIsScanning(true);
+    scanAnim.setValue(0);
+    Animated.timing(scanAnim, {
+      toValue: 1,
+      duration: 850,
+      useNativeDriver: true,
+    }).start(() => {
+      setIsScanning(false);
+    });
+  }, [scanAnim]);
+
   // React to incoming saree navigation params when route changes
   useEffect(() => {
     const targetProduct = route?.params?.product;
@@ -81,7 +94,7 @@ function TryOnScreen({ navigation, route }) {
         triggerDrapeScan();
       }
     }
-  }, [route?.params, getSaree, sarees]);
+  }, [route?.params, getSaree, sarees, triggerDrapeScan]);
 
   useEffect(() => {
     alive.current = true;
@@ -119,19 +132,6 @@ function TryOnScreen({ navigation, route }) {
       };
     }, [hideTabBar, showTabBar, navigation]),
   );
-
-  // Trigger simulated AI drape laser scanning animation
-  const triggerDrapeScan = useCallback(() => {
-    setIsScanning(true);
-    scanAnim.setValue(0);
-    Animated.timing(scanAnim, {
-      toValue: 1,
-      duration: 850,
-      useNativeDriver: true,
-    }).start(() => {
-      setIsScanning(false);
-    });
-  }, [scanAnim]);
 
   useEffect(() => {
     if (viewMode !== 'drape' || !selectedSaree?.id) return undefined;

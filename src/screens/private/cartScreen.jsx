@@ -3,7 +3,6 @@ import {
   Image,
   Keyboard,
   Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -87,8 +86,24 @@ function CartScreen({ navigation }) {
   const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [refreshingCart, setRefreshingCart] = useState(false);
 
-  // Payment method: 'ONLINE' or 'COD'
-  const [paymentMethod, setPaymentMethod] = useState('ONLINE');
+  // Payment method: 'COD' by default until online payment gateway is enabled
+  const [onlinePaymentEnabled, setOnlinePaymentEnabled] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('COD');
+
+  useEffect(() => {
+    let live = true;
+    apiCall('get', '/payments/availability')
+      .then((res) => {
+        if (!live || !res?.success) return;
+        const enabled = Boolean(res.data?.onlineEnabled);
+        setOnlinePaymentEnabled(enabled);
+        if (!enabled) setPaymentMethod('COD');
+      })
+      .catch(() => null);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // Coupon bottom sheet state
   const [showCouponModal, setShowCouponModal] = useState(false);
@@ -523,10 +538,20 @@ function CartScreen({ navigation }) {
               {/* Pay Online */}
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => setPaymentMethod('ONLINE')}
+                onPress={() => {
+                  if (!onlinePaymentEnabled) {
+                    showAlert({
+                      title: 'Online Payment Coming Soon',
+                      message: 'Online payment is not enabled yet. Please place your order using Cash on Delivery.',
+                    });
+                    return;
+                  }
+                  setPaymentMethod('ONLINE');
+                }}
                 style={[
                   styles.paymentChip,
                   paymentMethod === 'ONLINE' && styles.paymentChipActive,
+                  !onlinePaymentEnabled && { opacity: 0.6 },
                 ]}>
                 <View
                   style={[
@@ -541,7 +566,7 @@ function CartScreen({ navigation }) {
                     styles.paymentChipText,
                     paymentMethod === 'ONLINE' && styles.paymentChipTextActive,
                   ]}>
-                  Pay Online
+                  {onlinePaymentEnabled ? 'Pay Online' : 'Online (Soon)'}
                 </Text>
 
                 <Image

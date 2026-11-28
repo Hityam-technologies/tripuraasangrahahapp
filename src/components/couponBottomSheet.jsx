@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Keyboard,
   ScrollView,
   StyleSheet,
@@ -12,41 +13,6 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import colours from '../assets/colours';
 import BottomSheet from './bottomSheet';
 import { apiCall } from '../api/client';
-
-export const AVAILABLE_COUPONS = [
-  {
-    code: 'UTSAV10',
-    title: '10% OFF on Heirloom Sarees',
-    subtitle: 'Save 10% on your entire cart subtotal',
-    type: 'percent',
-    value: 0.10,
-    icon: 'pricetag',
-  },
-  {
-    code: 'TRIPURAA',
-    title: 'Flat ₹5,000 OFF',
-    subtitle: 'Exclusive celebration discount on bridal wear',
-    type: 'flat',
-    value: 5000,
-    icon: 'ribbon',
-  },
-  {
-    code: 'WELCOME',
-    title: 'Flat ₹2,000 OFF',
-    subtitle: 'Welcome gift for your first Tripuraa Sangrahah drape',
-    type: 'flat',
-    value: 2000,
-    icon: 'gift',
-  },
-  {
-    code: 'FESTIVE15',
-    title: '15% Grand Festive Savings',
-    subtitle: 'Valid on authentic handloom silks',
-    type: 'percent',
-    value: 0.15,
-    icon: 'flame',
-  },
-];
 
 function formatPrice(val) {
   if (val == null || val === '') return '₹0';
@@ -70,20 +36,28 @@ function CouponBottomSheet({
   onApplyCoupon,
   promoCode = '',
   subtotal = 0,
-  coupons = AVAILABLE_COUPONS,
+  coupons = [],
 }) {
   const [couponInput, setCouponInput] = useState('');
   const [liveCoupons, setLiveCoupons] = useState(null);
-  const shownCoupons = liveCoupons?.length ? liveCoupons : coupons;
+  const [loadingCoupons, setLoadingCoupons] = useState(false);
+  const shownCoupons = liveCoupons ?? coupons;
   const couponCount = shownCoupons?.length || 0;
   const isMultiOffer = couponCount >= 3;
 
   useEffect(() => {
     if (!visible) return undefined;
     let cancelled = false;
-    apiCall('get', '/promotions/coupons').then((result) => {
-      if (!cancelled && result.success && Array.isArray(result.data)) setLiveCoupons(result.data);
-    });
+    setLoadingCoupons(true);
+    apiCall('get', '/promotions/coupons')
+      .then((result) => {
+        if (!cancelled && result.success && Array.isArray(result.data)) {
+          setLiveCoupons(result.data);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCoupons(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -140,6 +114,18 @@ function CouponBottomSheet({
         </View>
 
         {/* Coupon Cards List - Dynamic height and scrolling */}
+        {loadingCoupons && couponCount === 0 ? (
+          <View style={styles.emptyOffersBox}>
+            <ActivityIndicator size="small" color={colours.saffron || '#BF5B21'} />
+            <Text style={styles.emptyOffersText}>Checking available offers...</Text>
+          </View>
+        ) : couponCount === 0 ? (
+          <View style={styles.emptyOffersBox}>
+            <Text style={styles.emptyOffersText}>
+              No offers available right now. Enter a promo code above if you have one.
+            </Text>
+          </View>
+        ) : (
         <ScrollView
           style={[
             styles.scrollList,
@@ -214,6 +200,7 @@ function CouponBottomSheet({
             );
           })}
         </ScrollView>
+        )}
       </View>
     </BottomSheet>
   );
@@ -384,6 +371,20 @@ const styles = StyleSheet.create({
   },
   savingsTextCurrent: {
     color: colours.saffron || '#BF5B21',
+  },
+  emptyOffersBox: {
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  emptyOffersText: {
+    fontFamily: 'Manrope-Medium',
+    fontSize: 12.5,
+    color: '#7D756A',
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });
 

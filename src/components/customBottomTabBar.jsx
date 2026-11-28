@@ -16,24 +16,19 @@ import FloatingCartBar from './floatingCartBar';
 
 /**
  * Home Icon
- * Exact match: rounded house silhouette with peaked roof and gentle smile mouth cutout.
+ * Minimal architectural pavilion silhouette with arched doorway.
  */
-function HomeIcon({ size = 26, isFocused = true, color = '#000000' }) {
+function HomeIcon({ size = 25, isFocused = true, color = '#000000' }) {
   if (isFocused) {
     return (
       <Svg width={size} height={size} viewBox="0 0 26 26" fill="none">
-        {/* Solid rounded house body */}
         <Path
-          d="M 13 2.6 C 11.8 3.4 4.5 8.8 4 12.8 V 20 C 4 21.8 5.4 23.4 7.2 23.4 H 18.8 C 20.6 23.4 22 21.8 22 20 V 12.8 C 21.5 8.8 14.2 3.4 13 2.6 Z"
+          d="M 13 3.2 L 3.8 11.4 C 3.4 11.8 3.6 12.5 4.2 12.5 H 5.5 V 20.4 C 5.5 21.6 6.4 22.5 7.6 22.5 H 18.4 C 19.6 22.5 20.5 21.6 20.5 20.4 V 12.5 H 21.8 C 22.4 12.5 22.6 11.8 22.2 11.4 L 13 3.2 Z"
           fill={color}
         />
-        {/* Curved smile cutout */}
         <Path
-          d="M 9.6 16.2 C 10.4 18.8 15.6 18.8 16.4 16.2"
-          stroke="#FFFFFF"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          fill="none"
+          d="M 10.7 22.5 V 17 C 10.7 15.6 11.7 14.6 13 14.6 C 14.3 14.6 15.3 15.6 15.3 17 V 22.5 Z"
+          fill="#FFFFFF"
         />
       </Svg>
     );
@@ -42,18 +37,25 @@ function HomeIcon({ size = 26, isFocused = true, color = '#000000' }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 26 26" fill="none">
       <Path
-        d="M 13 3.2 C 11.9 4 5.2 9 4.8 12.8 V 19.8 C 4.8 21.2 5.9 22.5 7.4 22.5 H 18.6 C 20.1 22.5 21.2 21.2 21.2 19.8 V 12.8 C 20.8 9 14.1 4 13 3.2 Z"
+        d="M 3.6 11.8 L 13 3.4 L 22.4 11.8"
         stroke={color}
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
-        d="M 10 16.5 C 10.8 18.5 15.2 18.5 16 16.5"
+        d="M 6 9.8 V 20 C 6 21.2 6.9 22 8 22 H 18 C 19.1 22 20 21.2 20 20 V 9.8"
         stroke={color}
         strokeWidth="2"
         strokeLinecap="round"
-        fill="none"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M 10.6 22 V 16.8 C 10.6 15.5 11.6 14.5 13 14.5 C 14.4 14.5 15.4 15.5 15.4 16.8 V 22"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </Svg>
   );
@@ -136,34 +138,35 @@ function WishlistIcon({ size = 25, isFocused = false, color = '#787B86' }) {
 
 /**
  * Account Icon
- * Exact match: circle outline with circular head and curved shoulder arc.
+ * Clean minimal person portrait silhouette matching the tab bar weight.
  */
 function AccountIcon({ size = 25, isFocused = false, color = '#787B86' }) {
+  if (isFocused) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 26 26" fill="none">
+        <Circle cx="13" cy="8.2" r="4.3" fill={color} />
+        <Path
+          d="M 4.6 21.2 C 4.6 17.2 8.2 14.8 13 14.8 C 17.8 14.8 21.4 17.2 21.4 21.2 C 21.4 21.9 20.8 22.4 20.1 22.4 H 5.9 C 5.2 22.4 4.6 21.9 4.6 21.2 Z"
+          fill={color}
+        />
+      </Svg>
+    );
+  }
+
   return (
     <Svg width={size} height={size} viewBox="0 0 26 26" fill="none">
-      {/* Outer circle */}
       <Circle
         cx="13"
-        cy="13"
-        r="10"
+        cy="8.2"
+        r="4.1"
         stroke={color}
-        strokeWidth={isFocused ? 2.2 : 1.9}
+        strokeWidth="2"
       />
-      {/* Head */}
-      <Circle
-        cx="13"
-        cy="9.8"
-        r="3.5"
-        stroke={color}
-        strokeWidth={isFocused ? 2.2 : 1.9}
-        fill={isFocused ? color : 'none'}
-      />
-      {/* Shoulders */}
       <Path
-        d="M 6.8 19.5 C 7.8 16.8 10.2 15.2 13 15.2 C 15.8 15.2 18.2 16.8 19.2 19.5"
+        d="M 5 21 C 5 17.3 8.4 15 13 15 C 17.6 15 21 17.3 21 21 C 21 21.8 20.3 22.2 19.5 22.2 H 6.5 C 5.7 22.2 5 21.8 5 21 Z"
         stroke={color}
-        strokeWidth={isFocused ? 2.2 : 1.9}
-        strokeLinecap="round"
+        strokeWidth="2"
+        strokeLinejoin="round"
       />
     </Svg>
   );
@@ -248,7 +251,7 @@ function CustomBottomTabBar({ state, descriptors, navigation }) {
     HomeTab: {
       label: 'Home',
       renderIcon: (isFocused, color) => (
-        <HomeIcon size={26} isFocused={isFocused} color={color} />
+        <HomeIcon size={25} isFocused={isFocused} color={color} />
       ),
     },
     CollectionsTab: {

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { apiCall, clearSession, getRefreshToken, restoreSession, saveRefreshToken, setAccessToken, setSessionExpiredHandler } from '../api/client';
+import { apiCall, clearSession, getRefreshToken, loadCachedUser, restoreSession, saveCachedUser, saveRefreshToken, setAccessToken, setSessionExpiredHandler } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -16,6 +16,9 @@ export function AuthProvider({ children }) {
     if (!payload?.accessToken) return null;
     setAccessToken(payload.accessToken);
     await saveRefreshToken(payload.refreshToken);
+    if (payload.user) {
+      await saveCachedUser(payload.user);
+    }
     setUser(payload.user || null);
     return payload.user || null;
   }, []);
@@ -47,19 +50,31 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setUser(null));
+    setSessionExpiredHandler(async () => {
+      await clearSession();
+      setUser(null);
+    });
     let live = true;
     (async () => {
-      await readRuntimeConfig();
-      const session = await restoreSession();
-      if (live && session?.user) setUser(session.user);
+      // 1. Immediately restore cached user so offline sessions stay authenticated
+      const cached = await loadCachedUser();
+      if (live && cached) {
+        setUser(cached);
+      }
+      // 2. Fetch runtime config and refresh session from server
+      await readRuntimeConfig().catch(() => null);
+      const session = await restoreSession().catch(() => null);
+      if (live && session?.user) {
+        setUser(session.user);
+        await saveCachedUser(session.user);
+      }
       if (live) setReady(true);
     })();
     const timer = setInterval(() => {
-      if (live) readRuntimeConfig();
+      if (live) readRuntimeConfig().catch(() => null);
     }, 15000);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && live) readRuntimeConfig();
+      if (state === 'active' && live) readRuntimeConfig().catch(() => null);
     });
     return () => {
       live = false;
@@ -84,7 +99,10 @@ export function AuthProvider({ children }) {
   const resetPassword = useCallback(async (body) => apiCall('post', '/auth/reset-password', body), []);
   const updateProfile = useCallback(async (body) => {
     const result = await apiCall('put', '/users/me', body);
-    if (result.success) setUser(result.data);
+    if (result.success && result.data) {
+      setUser(result.data);
+      await saveCachedUser(result.data);
+    }
     return result;
   }, []);
   const uploadAvatar = useCallback(async (asset) => {
@@ -102,18 +120,27 @@ export function AuthProvider({ children }) {
     });
     if (result.success) {
       // Prefer the full user object from the upload response; fall back to patching avatarUrl.
-      if (result.data?.user) setUser(result.data.user);
-      else if (result.data?.avatarUrl || result.data?.url) {
-        setUser((prev) => (prev
-          ? { ...prev, avatarUrl: result.data.avatarUrl || result.data.url }
-          : prev));
+      if (result.data?.user) {
+        setUser(result.data.user);
+        await saveCachedUser(result.data.user);
+      } else if (result.data?.avatarUrl || result.data?.url) {
+        setUser((prev) => {
+          const next = prev
+            ? { ...prev, avatarUrl: result.data.avatarUrl || result.data.url }
+            : prev;
+          if (next) saveCachedUser(next);
+          return next;
+        });
       }
     }
     return result;
   }, []);
   const refreshUser = useCallback(async () => {
     const result = await apiCall('get', '/users/me');
-    if (result.success && result.data) setUser(result.data);
+    if (result.success && result.data) {
+      setUser((prev) => (prev && JSON.stringify(prev) === JSON.stringify(result.data) ? prev : result.data));
+      await saveCachedUser(result.data);
+    }
     return result;
   }, []);
 

@@ -181,7 +181,7 @@ function OtpScreen({ navigation, route }) {
                       const boxBorderColor = error
                         ? '#EF4444'
                         : isFocused
-                          ? colours.primary
+                          ? colours.saffron
                           : '#E5E7EB';
                       const boxBorderWidth = isFocused ? 2 : 1;
                       const boxBgColor = error ? '#FEF2F2' : '#FFFFFF';
@@ -266,7 +266,7 @@ function OtpScreen({ navigation, route }) {
               onPress={handleVerify}
               disabled={loading}
               className="w-full rounded-2xl h-14 items-center justify-center mb-4 shadow-md"
-              style={{ backgroundColor: colours.primary }}>
+              style={{ backgroundColor: colours.saffron }}>
               {loading ? (
                 <ActivityIndicator color={colours.white} />
               ) : (

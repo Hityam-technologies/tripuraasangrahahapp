@@ -193,7 +193,7 @@ function LoginScreen({ navigation }) {
               onPress={handleLogin}
               className="w-full rounded-2xl h-14 items-center justify-center mb-4 shadow-md"
               style={{
-                backgroundColor: colours.primary,
+                backgroundColor: colours.saffron,
                 opacity: busy ? 0.85 : 1,
               }}>
               {submitting ? (
@@ -211,7 +211,7 @@ function LoginScreen({ navigation }) {
               Don't have an account?{' '}
               <Text
                 className="font-manrope-bold text-sm leading-[22px]"
-                style={{ color: colours.primary }}
+                style={{ color: colours.saffron }}
                 onPress={() => navigation?.navigate?.('Register')}>
                 Create Account
               </Text>

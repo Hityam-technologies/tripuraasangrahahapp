@@ -19,16 +19,18 @@ import Video, { ViewType } from 'react-native-video';
 import Icon from 'react-native-vector-icons/Ionicons';
 import GradientBackground from '../../../components/gradientBackground';
 import { useTabBar } from '../../../context/tabBarContext';
-import { useWishlist } from '../../../context/wishlistContext';
+import { useWishlist } from '../../../context/wardrobeContext';
 import SareeProductCard from '../../../components/sareeProductCard';
 import CategoryStoryBar from '../../../components/categoryStoryBar';
 import SearchBar from '../../../components/searchBar';
 import TryOnConfirmModal from '../../../components/tryOnConfirmModal';
+import HeroCarousel from '../../../components/heroCarousel';
 import { SectionLoader } from '../../../components/loadingSpinner';
 import colours from '../../../assets/colours';
 import { HERO_VIDEO } from '../../../assets/videos';
 import { useCatalog } from '../../../context/catalogContext';
 import { useLoading } from '../../../context/loadingContext';
+import { heroPosterUrl, heroVideoUrl, originalMediaUrl } from '../../../api/media';
 
 /**
  * Build a source react-native-video can actually open.
@@ -52,6 +54,13 @@ function getHeroVideoSource() {
 }
 
 const HERO_VIDEO_SOURCE = getHeroVideoSource();
+const HERO_BUFFER_CONFIG = {
+  minBufferMs: 2500,
+  maxBufferMs: 12000,
+  bufferForPlaybackMs: 500,
+  bufferForPlaybackAfterRebufferMs: 1000,
+  initialBitrate: 15000000,
+};
 
 function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
@@ -66,12 +75,12 @@ function HomeScreen({ navigation }) {
   const isTablet = screenWidth >= 600;
   const numColumns = isTablet ? 3 : 2;
 
-  // Responsive Hero Height (balanced golden ratio: spacious hero showcase while keeping catalog prominent)
+  // Responsive Hero Height (keeps 16:9 runway video sharp without excessive vertical zoom)
   const heroHeight = Math.round(
-    Math.min(Math.max(screenHeight * 0.34, 260), 320)
+    Math.min(Math.max(screenHeight * 0.30, 245), 295)
   );
-  // Extend hero backdrop underneath the sheet so rounded corners never cut the video
-  const heroBackdropHeight = heroHeight + 140;
+  // Tuck hero backdrop just past RESTING_Y (heroHeight - 16) so 18px rounded sheet corners never gap
+  const heroBackdropHeight = heroHeight + 16;
 
   // Sheet Positions:
   // 1. Resting: sits right below the hero with 16px curve overlap
@@ -120,51 +129,138 @@ function HomeScreen({ navigation }) {
   const [isDocked, setIsDocked] = useState(false);
   const isDockedRef = useRef(false);
 
+  // Catalog (hero video URL) must load before video source effects
+  const { sarees, categories, hero, loading, error, refresh } = useCatalog();
+  const { navigateWithLoading } = useLoading();
+
   // Simple hero video: muted autoplay loop, no controls / overlays
   const videoRef = useRef(null);
-  const [videoSource, setVideoSource] = useState(HERO_VIDEO_SOURCE);
-  const [hasTriedFallback, setHasTriedFallback] = useState(false);
+  // Start empty so the bundled fallback clip does not flash before the admin URL arrives
+  const [videoSource, setVideoSource] = useState(null);
+  const [videoReady, setVideoReady] = useState(false);
+  const fallbackStepRef = useRef(0);
+  const lastHeroUriRef = useRef('');
+  const carouselImages = useMemo(
+    () => (Array.isArray(hero?.carouselImages) ? hero.carouselImages : []),
+    [hero?.carouselImages],
+  );
+  const isCarouselMode =
+    hero?.mode === 'carousel'
+    && hero?.isActive !== false
+    && carouselImages.length > 0;
+  const carouselIntervalMs = Number(hero?.carouselIntervalMs) || 4500;
+  const adminVideoUrl = (
+    !isCarouselMode
+    && hero?.isActive !== false
+    && typeof hero?.videoUrl === 'string'
+    && /^https?:\/\//i.test(hero.videoUrl.trim())
+  ) ? hero.videoUrl.trim() : '';
+  const posterUri = heroPosterUrl(hero?.posterUrl);
+  const [posterLoaded, setPosterLoaded] = useState(false);
+
+  useEffect(() => {
+    setPosterLoaded(false);
+  }, [posterUri]);
 
   const handleVideoError = useCallback(
     (err) => {
-      console.warn('Hero video load error:', err);
-      if (hasTriedFallback) {
-        return;
+      if (__DEV__) {
+        console.warn('Hero video load error:', err);
       }
-      setHasTriedFallback(true);
-      const remote = typeof videoSource?.uri === 'string' && /^https?:\/\//i.test(videoSource.uri);
-      if (remote) {
+      if (isCarouselMode) return;
+
+      setVideoReady(false);
+      const currentUri = typeof videoSource?.uri === 'string' ? videoSource.uri : '';
+      if (!adminVideoUrl) {
+        // No admin reel configured — only then use the bundled clip
         setVideoSource(HERO_VIDEO_SOURCE);
         return;
       }
-      if (Platform.OS === 'android' && videoSource?.uri === 'kausalya_edit') {
-        const resolved = Image.resolveAssetSource(HERO_VIDEO);
-        if (resolved?.uri) {
-          setVideoSource({ uri: resolved.uri });
+
+      // Keep trying phone-friendly remote variants before ever using the bundled fallback
+      const candidates = [
+        heroVideoUrl(adminVideoUrl, 'compat'),
+        heroVideoUrl(adminVideoUrl, 'raw'),
+        heroVideoUrl(adminVideoUrl, 'original'),
+        adminVideoUrl,
+      ].filter((uri, index, list) => uri && list.indexOf(uri) === index);
+
+      const nextIndex = fallbackStepRef.current;
+      if (nextIndex < candidates.length) {
+        const nextUri = candidates[nextIndex];
+        fallbackStepRef.current = nextIndex + 1;
+        if (nextUri !== currentUri) {
+          setVideoSource({ uri: nextUri, bufferConfig: HERO_BUFFER_CONFIG });
+          return;
         }
-      } else {
-        setVideoSource({ uri: 'kausalya_edit' });
+        // Same URI already failed — advance and retry once more in this tick
+        fallbackStepRef.current = nextIndex + 1;
+        const skip = candidates[nextIndex + 1];
+        if (skip && skip !== currentUri) {
+          setVideoSource({ uri: skip, bufferConfig: HERO_BUFFER_CONFIG });
+        }
       }
     },
-    [hasTriedFallback, videoSource],
+    [adminVideoUrl, isCarouselMode, videoSource],
   );
 
   useEffect(() => {
-    const remote = hero?.isActive !== false
-      && typeof hero?.videoUrl === 'string'
-      && /^https?:\/\//i.test(hero.videoUrl);
-    if (remote) {
-      setVideoSource({ uri: hero.videoUrl });
-      setHasTriedFallback(false);
+    // Carousel mode does not use the video player
+    if (isCarouselMode) {
+      setVideoSource(null);
+      lastHeroUriRef.current = 'carousel';
+      setVideoReady(false);
       return;
     }
-    if (hero) setVideoSource(HERO_VIDEO_SOURCE);
-  }, [hero]);
+
+    // Still loading catalog — wait on poster (not black, not bundled flash)
+    if (hero == null && loading) return;
+
+    const nextRemoteUri = adminVideoUrl ? heroVideoUrl(adminVideoUrl, 'compat') : '';
+    if (nextRemoteUri === lastHeroUriRef.current) return;
+
+    lastHeroUriRef.current = nextRemoteUri;
+    fallbackStepRef.current = 0;
+    setVideoReady(false);
+
+    if (nextRemoteUri) {
+      setVideoSource({
+        uri: nextRemoteUri,
+        bufferConfig: HERO_BUFFER_CONFIG,
+      });
+      return;
+    }
+
+    // Admin has no active remote reel — bundled clip is intentional fallback only
+    setVideoSource(HERO_VIDEO_SOURCE);
+  }, [adminVideoUrl, hero, isCarouselMode, loading]);
+
+  const handleVideoReady = useCallback(() => {
+    setVideoReady(true);
+  }, []);
+
+  const handleCarouselReady = useCallback(() => {
+    setVideoReady(true);
+  }, []);
 
   const handleVideoEnd = useCallback(() => {
     // Extra safety so the runway clip always loops
     videoRef.current?.seek(0);
   }, []);
+
+  // 0 = logo centered while reel buffers, 1 = logo settled in the top-left
+  const logoSettle = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(logoSettle, {
+      toValue: videoReady ? 1 : 0,
+      duration: videoReady ? 820 : 240,
+      easing: videoReady
+        ? Easing.bezier(0.22, 1, 0.36, 1)
+        : Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [videoReady, logoSettle]);
 
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -208,17 +304,52 @@ function HomeScreen({ navigation }) {
 
   const TRAVEL_DISTANCE = RESTING_Y - DOCKED_Y;
 
-  // Smooth parallax translation on the hero logo & details
+  // Smooth parallax translation on the hero logo when the sheet docks
   const heroTranslateY = sheetAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, -TRAVEL_DISTANCE * 0.35],
   });
 
-  // Soft fade on the hero logo & details when the overlay sheet docks
+  // Soft fade on the hero logo when the overlay sheet docks
   const heroOpacity = sheetAnim.interpolate({
     inputRange: [0, 0.75, 1],
     outputRange: [1, 0.45, 0],
   });
+
+  const logoWidth = isSmallDevice ? 175 : 210;
+  const logoHeight = Math.round(logoWidth / (1672 / 941));
+  const logoCornerLeft = isSmallDevice ? 2 : 4;
+  const logoCornerTop = topInset + (Platform.OS === 'android' ? -20 : -2);
+  const logoCenterLeft = (screenWidth - logoWidth) / 2;
+  const logoCenterTop = Math.max(
+    topInset + 8,
+    (heroBackdropHeight - logoHeight) / 2,
+  );
+
+  const logoTranslateX = logoSettle.interpolate({
+    inputRange: [0, 1],
+    outputRange: [logoCenterLeft, logoCornerLeft],
+  });
+  const logoTranslateY = Animated.add(
+    logoSettle.interpolate({
+      inputRange: [0, 1],
+      outputRange: [logoCenterTop, logoCornerTop],
+    }),
+    // Dock parallax only after the logo has settled in the corner
+    Animated.multiply(logoSettle, heroTranslateY),
+  );
+  const logoScale = logoSettle.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1.14, 1],
+  });
+  // Centered: full opacity. Corner: follow sheet fade.
+  const logoOpacity = Animated.add(
+    Animated.multiply(logoSettle, heroOpacity),
+    logoSettle.interpolate({
+      inputRange: [0, 1],
+      outputRange: [1, 0],
+    }),
+  );
 
   // PanResponder for Header Handle & Search Bar
   const panResponder = useRef(
@@ -295,10 +426,6 @@ function HomeScreen({ navigation }) {
     [goToCollections],
   );
 
-  // Top Picks: imported strictly from data file (renders any number of items given in data)
-  const { sarees, categories, hero, loading, error, refresh } = useCatalog();
-  const { navigateWithLoading } = useLoading();
-
   const openProduct = useCallback(
     (prod) => {
       navigateWithLoading(navigation, 'CardDetail', {
@@ -341,7 +468,7 @@ function HomeScreen({ navigation }) {
       {/* =========================================================================
           1. TOP HERO BACKDROP (Full-bleed rectangle without bottom curves)
          ========================================================================= */}
-      {/* Video only — no text/controls. TextureView so it paints under the elevated sheet. */}
+      {/* Hero: video mode OR auto-sliding carousel mode */}
       <View
         style={{
           position: 'absolute',
@@ -350,58 +477,101 @@ function HomeScreen({ navigation }) {
           width: screenWidth,
           height: heroBackdropHeight,
           zIndex: 1,
-          backgroundColor: '#000000',
+          backgroundColor: '#120E0C',
           overflow: 'hidden',
         }}
         pointerEvents="none">
-        <Video
-          ref={videoRef}
-          source={videoSource}
-          style={{
-            width: screenWidth,
-            height: heroBackdropHeight,
-          }}
-          resizeMode="cover"
-          repeat
-          muted
-          paused={!isFocused}
-          controls={false}
-          poster={hero?.posterUrl || undefined}
-          posterResizeMode="cover"
-          disableFocus
-          shutterColor="#000000"
-          viewType={ViewType.TEXTURE}
-          playInBackground={false}
-          playWhenInactive={false}
-          ignoreSilentSwitch="ignore"
-          preventsDisplaySleepDuringVideoPlayback={false}
-          onError={handleVideoError}
-          onEnd={handleVideoEnd}
-        />
+        {isCarouselMode ? (
+          <HeroCarousel
+            images={carouselImages}
+            intervalMs={carouselIntervalMs}
+            width={screenWidth}
+            height={heroBackdropHeight}
+            active={isFocused}
+            onReady={handleCarouselReady}
+          />
+        ) : (
+          <>
+            {posterUri ? (
+              <Image
+                source={{ uri: posterUri }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: screenWidth,
+                  height: heroBackdropHeight,
+                  opacity: posterLoaded ? 1 : 0,
+                }}
+                resizeMode="cover"
+                onLoad={() => setPosterLoaded(true)}
+                onError={() => setPosterLoaded(false)}
+              />
+            ) : null}
+
+            {videoSource ? (
+              <Video
+                key={typeof videoSource?.uri === 'string' ? videoSource.uri : 'bundled-hero'}
+                ref={videoRef}
+                source={videoSource}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: screenWidth,
+                  height: heroBackdropHeight,
+                  opacity: videoReady ? 1 : 0,
+                }}
+                resizeMode="cover"
+                repeat
+                muted
+                paused={!isFocused}
+                controls={false}
+                poster={posterUri || undefined}
+                posterResizeMode="cover"
+                maxBitRate={0}
+                preferredForwardBufferDuration={8}
+                disableFocus
+                shutterColor="transparent"
+                viewType={ViewType.TEXTURE}
+                playInBackground={false}
+                playWhenInactive={false}
+                ignoreSilentSwitch="ignore"
+                preventsDisplaySleepDuringVideoPlayback={false}
+                onReadyForDisplay={handleVideoReady}
+                onLoad={handleVideoReady}
+                onError={handleVideoError}
+                onEnd={handleVideoEnd}
+              />
+            ) : null}
+          </>
+        )}
       </View>
 
-      {/* =========================================================================
-          Top Left Brand Logo (Positioned in the top hero section)
-         ========================================================================= */}
+      {/* Brand logo: centered while hero loads → slides to top-left when ready */}
       <Animated.View
         pointerEvents="none"
         style={{
           position: 'absolute',
-          top: topInset + (Platform.OS === 'android' ? -20 : -2),
-          left: isSmallDevice ? 2 : 4,
+          top: 0,
+          left: 0,
           zIndex: 5,
-          opacity: heroOpacity,
-          transform: [{ translateY: heroTranslateY }],
+          opacity: logoOpacity,
+          transform: [
+            { translateX: logoTranslateX },
+            { translateY: logoTranslateY },
+            { scale: logoScale },
+          ],
         }}>
         <Image
           source={
             hero?.logoUrl && /^https?:\/\//i.test(hero.logoUrl)
-              ? { uri: hero.logoUrl }
+              ? { uri: originalMediaUrl(hero.logoUrl) }
               : require('../../../assets/homeLogo.png')
           }
           style={{
-            width: isSmallDevice ? 175 : 210,
-            height: Math.round((isSmallDevice ? 175 : 210) / (1672 / 941)),
+            width: logoWidth,
+            height: logoHeight,
           }}
           resizeMode="contain"
           accessibilityRole="image"

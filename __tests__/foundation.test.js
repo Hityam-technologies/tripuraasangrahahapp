@@ -3,6 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 import { CartProvider, useCart } from '../src/context/cartContext';
 import { PopupProvider, usePopup } from '../src/context/popupContext';
 import { OrdersProvider, useOrders } from '../src/context/ordersContext';
+import { originalMediaUrl } from '../src/api/media';
 
 describe('Cart Foundation and Context', () => {
   const mockSaree1 = {
@@ -152,11 +153,25 @@ describe('Orders Foundation and Context', () => {
 
     expect(ordersApi.orders).toEqual([]);
     expect(ordersApi.ordersCount).toBe(0);
-    expect(ordersApi.selectedAddress).toBeTruthy();
+    expect(ordersApi.selectedAddress).toBeNull();
 
-    let newOrder;
+    // Test add address first (no dummy default address)
     act(() => {
-      newOrder = ordersApi.placeOrder({
+      ordersApi.addAddress({
+        fullName: 'Anita Desai',
+        phone: '+91 99887 76655',
+        addressLine1: 'Villa 12, Jubilee Hills',
+        city: 'Hyderabad',
+        state: 'Telangana',
+        postalCode: '500033',
+        type: 'Home',
+      });
+    });
+
+    expect(ordersApi.selectedAddress.fullName).toBe('Anita Desai');
+
+    act(() => {
+      ordersApi.placeOrder({
         items: [
           {
             id: 'saree-1',
@@ -171,28 +186,33 @@ describe('Orders Foundation and Context', () => {
         ],
         totalAmount: 42000,
         subtotal: 42000,
-        paymentMethod: 'ONLINE',
+        paymentMethod: 'COD',
       });
     });
 
     expect(ordersApi.ordersCount).toBe(1);
     expect(ordersApi.orders[0].orderNumber).toBeTruthy();
     expect(ordersApi.orders[0].status).toBe('CONFIRMED');
-    expect(ordersApi.orders[0].paymentMethod).toBe('ONLINE');
+    expect(ordersApi.orders[0].paymentMethod).toBe('COD');
+  });
+});
 
-    // Test add address
-    act(() => {
-      ordersApi.addAddress({
-        fullName: 'Anita Desai',
-        phone: '+91 99887 76655',
-        addressLine1: 'Villa 12, Jubilee Hills',
-        city: 'Hyderabad',
-        state: 'Telangana',
-        postalCode: '500033',
-        type: 'Home',
-      });
-    });
-
-    expect(ordersApi.selectedAddress.fullName).toBe('Anita Desai');
+describe('Media Original Quality URL Helper', () => {
+  test('forces orig-true on ImageKit assets while preserving external and streaming URLs', () => {
+    expect(originalMediaUrl('https://ik.imagekit.io/ts/hero/runway.mp4')).toBe(
+      'https://ik.imagekit.io/ts/hero/runway.mp4?tr=orig-true',
+    );
+    expect(originalMediaUrl('https://ik.imagekit.io/ts/hero/runway.mp4?updatedAt=123')).toBe(
+      'https://ik.imagekit.io/ts/hero/runway.mp4?updatedAt=123&tr=orig-true',
+    );
+    expect(originalMediaUrl('https://ik.imagekit.io/ts/tr:w-640,q-50/hero/runway.mp4')).toBe(
+      'https://ik.imagekit.io/ts/hero/runway.mp4?tr=orig-true',
+    );
+    expect(originalMediaUrl('https://ik.imagekit.io/ts/hero/ik-master.m3u8?tr=sr-360_720')).toBe(
+      'https://ik.imagekit.io/ts/hero/ik-master.m3u8?tr=sr-360_720',
+    );
+    expect(originalMediaUrl('https://cdn.example.com/runway.mp4')).toBe(
+      'https://cdn.example.com/runway.mp4',
+    );
   });
 });
