@@ -46,6 +46,8 @@ export function NetworkProvider({ children }) {
   const updateNetworkState = useCallback((state) => {
     if (!state) return;
     const connected = state.isConnected !== false;
+    // Reachability may briefly report false on some carriers even while connected.
+    // We still store it for diagnostics/retry logic, but offline UI should not depend on it.
     const reachable = state.isInternetReachable !== false;
     setIsConnected(connected);
     setIsInternetReachable(reachable);
@@ -86,7 +88,7 @@ export function NetworkProvider({ children }) {
       if (NetInfo && typeof NetInfo.refresh === 'function') {
         const state = await NetInfo.refresh();
         updateNetworkState(state);
-        const isOnline = state.isConnected !== false && state.isInternetReachable !== false;
+        const isOnline = state.isConnected !== false;
         return isOnline;
       }
       if (NetInfo && typeof NetInfo.fetch === 'function') {
@@ -106,8 +108,9 @@ export function NetworkProvider({ children }) {
     }
   }, [updateNetworkState]);
 
-  // Considered offline only if explicitly disconnected or internet is definitively unreachable
-  const isOffline = isConnected === false || isInternetReachable === false;
+  // Real-world requirement: show offline sheet only when device is actually disconnected
+  // from network (Wi-Fi/mobile). Avoid false positives from transient reachability probes.
+  const isOffline = isConnected === false;
 
   const value = useMemo(
     () => ({
