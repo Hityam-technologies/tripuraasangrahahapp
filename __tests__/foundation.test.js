@@ -1,8 +1,10 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import NetInfo from '@react-native-community/netinfo';
 import { CartProvider, useCart } from '../src/context/cartContext';
 import { PopupProvider, usePopup } from '../src/context/popupContext';
 import { OrdersProvider, useOrders } from '../src/context/ordersContext';
+import { NetworkProvider, probeInternet, useNetwork } from '../src/context/networkContext';
 import { originalMediaUrl } from '../src/api/media';
 
 describe('Cart Foundation and Context', () => {
@@ -214,5 +216,151 @@ describe('Media Original Quality URL Helper', () => {
     expect(originalMediaUrl('https://cdn.example.com/runway.mp4')).toBe(
       'https://cdn.example.com/runway.mp4',
     );
+  });
+});
+
+describe('Network Reachability and APK Fallback', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test('probeInternet succeeds when any fallback endpoint responds even if clients3 fails', async () => {
+    global.fetch = jest.fn(async (url) => {
+      if (String(url).includes('cp.cloudflare.com')) {
+        return { status: 204 };
+      }
+      throw new Error('Blocked endpoint');
+    });
+
+    const reachable = await probeInternet(1000);
+    expect(reachable).toBe(true);
+  });
+
+  test('probeInternet returns false when every endpoint fails', async () => {
+    global.fetch = jest.fn(async () => {
+      throw new Error('Network request failed');
+    });
+
+    const reachable = await probeInternet(1000);
+    expect(reachable).toBe(false);
+  });
+
+  test('NetworkProvider ignores unknown state and stays online if HTTP probe succeeds despite NetInfo none', async () => {
+    jest.useFakeTimers();
+    let listener = null;
+    jest.spyOn(NetInfo, 'fetch').mockResolvedValue({
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: true,
+    });
+    jest.spyOn(NetInfo, 'addEventListener').mockImplementation((cb) => {
+      listener = cb;
+      return () => {};
+    });
+
+    global.fetch = jest.fn(async () => ({ status: 204 }));
+
+    let networkApi;
+    function NetworkConsumer() {
+      networkApi = useNetwork();
+      return null;
+    }
+
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <NetworkProvider>
+          <NetworkConsumer />
+        </NetworkProvider>,
+      );
+      await Promise.resolve();
+    });
+
+    expect(networkApi.isOffline).toBe(false);
+
+    // Unknown initial native state must never trigger offline UI
+    await act(async () => {
+      listener?.({ type: 'unknown', isConnected: false, isInternetReachable: false });
+      jest.advanceTimersByTime(1000);
+      await Promise.resolve();
+    });
+    expect(networkApi.isOffline).toBe(false);
+
+    // Stale NetInfo disconnection keeps online UI when HTTP probe still works
+    await act(async () => {
+      listener?.({ type: 'none', isConnected: false, isInternetReachable: false });
+      jest.advanceTimersByTime(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(networkApi.isOffline).toBe(false);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  test('NetworkProvider transitions offline only when NetInfo and probes fail, and recovers on retry', async () => {
+    jest.useFakeTimers();
+    let listener = null;
+    jest.spyOn(NetInfo, 'fetch').mockResolvedValue({
+      type: 'cellular',
+      isConnected: true,
+      isInternetReachable: true,
+    });
+    jest.spyOn(NetInfo, 'refresh').mockResolvedValue({
+      type: 'none',
+      isConnected: false,
+      isInternetReachable: false,
+    });
+    jest.spyOn(NetInfo, 'addEventListener').mockImplementation((cb) => {
+      listener = cb;
+      return () => {};
+    });
+
+    global.fetch = jest.fn(async () => {
+      throw new Error('Offline');
+    });
+
+    let networkApi;
+    function NetworkConsumer() {
+      networkApi = useNetwork();
+      return null;
+    }
+
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <NetworkProvider>
+          <NetworkConsumer />
+        </NetworkProvider>,
+      );
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      listener?.({ type: 'none', isConnected: false, isInternetReachable: false });
+      jest.advanceTimersByTime(900);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(networkApi.isOffline).toBe(true);
+
+    // Recover connectivity via probe even if NetInfo.refresh still reports disconnected
+    global.fetch = jest.fn(async () => ({ status: 204 }));
+    let retryResult = false;
+    await act(async () => {
+      retryResult = await networkApi.retryConnection();
+    });
+    expect(retryResult).toBe(true);
+    expect(networkApi.isOffline).toBe(false);
+
+    act(() => {
+      tree.unmount();
+    });
   });
 });

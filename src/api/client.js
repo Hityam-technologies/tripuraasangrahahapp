@@ -6,9 +6,26 @@ let accessToken = null;
 let refreshToken = null;
 let refreshFlight = null;
 let onSessionExpired = null;
+const networkOnlineListeners = new Set();
 
 export function setSessionExpiredHandler(handler) {
   onSessionExpired = handler;
+}
+
+export function onNetworkOnline(listener) {
+  if (typeof listener !== 'function') return () => {};
+  networkOnlineListeners.add(listener);
+  return () => networkOnlineListeners.delete(listener);
+}
+
+function notifyNetworkOnline() {
+  networkOnlineListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors so API calls never fail
+    }
+  });
 }
 
 export function getAccessToken() {
@@ -128,8 +145,14 @@ async function refreshOnce() {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    notifyNetworkOnline();
+    return response;
+  },
   async (error) => {
+    if (error?.response) {
+      notifyNetworkOnline();
+    }
     const original = error.config || {};
     const url = original.url || '';
     const isAuth = url.includes('/auth/login') || url.includes('/auth/refresh') || url.includes('/auth/verify');

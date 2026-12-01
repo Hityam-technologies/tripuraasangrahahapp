@@ -8,3 +8,8 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+
+# Preserve @react-native-community/netinfo native module, TurboModule spec, and receivers in release APKs
+-keep class com.reactnativecommunity.netinfo.** { *; }
+-keep interface com.reactnativecommunity.netinfo.** { *; }

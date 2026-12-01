@@ -93,12 +93,20 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        if (project.hasProperty('TRIPURAA_UPLOAD_STORE_FILE')) {
-            release {
+        release {
+            // Prefer a real upload keystore when configured in gradle.properties.
+            // Without it, fall back to the debug key so local release APKs are
+            // installable (unsigned APKs fail with "package appears to be invalid").
+            if (project.hasProperty('TRIPURAA_UPLOAD_STORE_FILE')) {
                 storeFile file(TRIPURAA_UPLOAD_STORE_FILE)
                 storePassword TRIPURAA_UPLOAD_STORE_PASSWORD
                 keyAlias TRIPURAA_UPLOAD_KEY_ALIAS
                 keyPassword TRIPURAA_UPLOAD_KEY_PASSWORD
+            } else {
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
             }
         }
     }
@@ -107,9 +115,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (signingConfigs.findByName('release') != null) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
