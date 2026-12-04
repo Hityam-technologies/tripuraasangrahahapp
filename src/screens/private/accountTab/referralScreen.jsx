@@ -157,212 +157,212 @@ function ReferralScreen({ navigation }) {
             />
           }>
 
-        {/* ===================================================================
+          {/* ===================================================================
             2. MAIN HEADLINE (Left Aligned)
             =================================================================== */}
-        <View style={styles.headlineSection}>
-          <View style={styles.memberRow}>
-            <UserAvatar
-              uri={feed?.profile?.avatarUrl || user?.avatarUrl || ''}
-              name={feed?.profile?.fullName || user?.fullName || user?.name || ''}
-              size={44}
-              borderWidth={1.5}
-            />
-            <View style={styles.memberCopy}>
-              <Text style={styles.memberName} numberOfLines={1}>
-                {dash(feed?.profile?.fullName || user?.fullName || user?.name)}
-              </Text>
-              <Text style={styles.memberHint}>Your referral profile</Text>
+          <View style={styles.headlineSection}>
+            <View style={styles.memberRow}>
+              <UserAvatar
+                uri={feed?.profile?.avatarUrl || user?.avatarUrl || ''}
+                name={feed?.profile?.fullName || user?.fullName || user?.name || ''}
+                size={44}
+                borderWidth={1.5}
+              />
+              <View style={styles.memberCopy}>
+                <Text style={styles.memberName} numberOfLines={1}>
+                  {dash(feed?.profile?.fullName || user?.fullName || user?.name)}
+                </Text>
+                <Text style={styles.memberHint}>Your referral profile</Text>
+              </View>
             </View>
+            <Text style={styles.headlineText}>
+              Refer Your Friend &{'\n'}Earn {rewardKnown ? rupee(orderReward) : '…'}
+            </Text>
           </View>
-          <Text style={styles.headlineText}>
-            Refer Your Friend &{'\n'}Earn {rewardKnown ? rupee(orderReward) : '…'}
-          </Text>
-        </View>
 
-        {/* ===================================================================
+          {/* ===================================================================
             3. CODE & SHARE CARD
             =================================================================== */}
-        <View style={styles.shareCard}>
-          {/* Unique Referral Code Box */}
-          <View style={styles.codeBox}>
-            <Text style={styles.codeText} numberOfLines={1} selectable={true}>
-              {referralCode || (codeReady ? 'Code unavailable' : 'Loading code…')}
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={handleCopy}
-              style={styles.copyTrigger}
-              accessibilityRole="button"
-              accessibilityLabel="Copy referral code">
-              <Text
-                style={[
-                  styles.copyLabel,
-                  copied && styles.copyLabelSuccess,
-                ]}>
-                {copied ? 'Copied' : 'Copy'}
+          <View style={styles.shareCard}>
+            {/* Unique Referral Code Box */}
+            <View style={styles.codeBox}>
+              <Text style={styles.codeText} numberOfLines={1} selectable={true}>
+                {referralCode || (codeReady ? 'Code unavailable' : 'Loading code…')}
               </Text>
-              <Icon
-                name={copied ? 'checkmark' : 'copy'}
-                size={18}
-                color={copied ? '#16A34A' : '#000000'}
-              />
+
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={handleCopy}
+                style={styles.copyTrigger}
+                accessibilityRole="button"
+                accessibilityLabel="Copy referral code">
+                <Text
+                  style={[
+                    styles.copyLabel,
+                    copied && styles.copyLabelSuccess,
+                  ]}>
+                  {copied ? 'Copied' : 'Copy'}
+                </Text>
+                <Icon
+                  name={copied ? 'checkmark' : 'copy'}
+                  size={18}
+                  color={copied ? '#16A34A' : '#000000'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* Share & Earn Button */}
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={handleShare}
+              style={styles.shareEarnBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Share and earn">
+              <Text style={styles.shareEarnBtnText}>Share & Earn</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Share & Earn Button */}
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={handleShare}
-            style={styles.shareEarnBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Share and earn">
-            <Text style={styles.shareEarnBtnText}>Share & Earn</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* ===================================================================
+          {/* ===================================================================
             4. RUPEE REWARDS BANNER
             =================================================================== */}
-        <View style={styles.rewardBanner}>
-          <View style={styles.rewardBannerLeft}>
-            <View style={styles.rewardBadgeRow}>
-              <Icon name="wallet-outline" size={15} color="#FFFFFF" />
-              <Text style={styles.rewardBadgeText}>Total Rewards</Text>
+          <View style={styles.rewardBanner}>
+            <View style={styles.rewardBannerLeft}>
+              <View style={styles.rewardBadgeRow}>
+                <Icon name="wallet-outline" size={15} color="#FFFFFF" />
+                <Text style={styles.rewardBadgeText}>Total Rewards</Text>
+              </View>
+
+              <Text style={styles.rewardPointsValue}>{rupee(feed?.totalRewards || 0)}</Text>
             </View>
 
-            <Text style={styles.rewardPointsValue}>{rupee(feed?.totalRewards || 0)}</Text>
+            <View style={styles.rewardBannerRight}>
+              <Icon name="trophy" size={56} color="#FFD15C" />
+            </View>
           </View>
 
-          <View style={styles.rewardBannerRight}>
-            <Icon name="trophy" size={56} color="#FFD15C" />
-          </View>
-        </View>
-
-        {/* ===================================================================
+          {/* ===================================================================
             5. HOW IT WORKS CARD
             =================================================================== */}
-        <View style={styles.howItWorksCard}>
-          {howItWorks.map((stepItem, index) => {
-            const isLast = index === howItWorks.length - 1;
-            return (
-              <View key={stepItem.id} style={styles.stepItemWrapper}>
-                <View style={styles.stepRow}>
-                  {/* Icon Column with Connecting Line */}
-                  <View style={styles.stepIconCol}>
-                    <View style={styles.stepCircleIcon}>
-                      <Icon
-                        name={stepItem.icon}
-                        size={17}
-                        color="#FFFFFF"
-                      />
-                    </View>
-                    {!isLast && <View style={styles.stepConnectorDotted} />}
-                  </View>
-
-                  {/* Step Description */}
-                  <View
-                    style={[
-                      styles.stepTextContainer,
-                      !isLast && { paddingBottom: 22 },
-                    ]}>
-                    <Text style={styles.stepDescription}>
-                      {stepItem.text}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* ===================================================================
-            6. YOUR REFERRALS LIST
-            =================================================================== */}
-        <View style={styles.recentSection}>
-          <View style={styles.recentHeaderRow}>
-            <Text style={styles.recentSectionTitle}>Your Referrals</Text>
-            <View style={styles.referralCountBadge}>
-              <Text style={styles.referralCountText}>
-                {refreshing && referrals.length === 0
-                  ? '...'
-                  : `${referrals.length} ${referrals.length === 1 ? 'Friend' : 'Friends'}`}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.recentCard}>
-            {refreshing && referrals.length === 0 ? (
-              <View style={styles.inlineLoading}>
-                <ActivityIndicator size="small" color={colours.primary || '#BF5B21'} />
-                <Text style={styles.inlineLoadingText}>Loading referrals...</Text>
-              </View>
-            ) : referrals.length === 0 ? (
-              <Text style={styles.emptyReferrals}>
-                Friends who use your code will show up here.
-              </Text>
-            ) : null}
-            {referrals.map((item, idx) => {
-              const isLast = idx === referrals.length - 1;
-              const isCompleted = item.status === 'Completed';
-              const isCancelled = item.status === 'Cancelled';
-
+          <View style={styles.howItWorksCard}>
+            {howItWorks.map((stepItem, index) => {
+              const isLast = index === howItWorks.length - 1;
               return (
-                <View key={item.id}>
-                  <View style={styles.recentRow}>
-                    <UserAvatar
-                      uri={item.avatarUrl || ''}
-                      name={item.name || ''}
-                      size={40}
-                      style={styles.recentAvatar}
-                    />
-
-                    {/* Friend Details */}
-                    <View style={styles.recentInfo}>
-                      <Text style={styles.recentName}>{item.name}</Text>
-                      <Text style={styles.recentDate}>{item.date}</Text>
+                <View key={stepItem.id} style={styles.stepItemWrapper}>
+                  <View style={styles.stepRow}>
+                    {/* Icon Column with Connecting Line */}
+                    <View style={styles.stepIconCol}>
+                      <View style={styles.stepCircleIcon}>
+                        <Icon
+                          name={stepItem.icon}
+                          size={17}
+                          color="#FFFFFF"
+                        />
+                      </View>
+                      {!isLast && <View style={styles.stepConnectorDotted} />}
                     </View>
 
-                    {/* Reward & Status Capsule Tag */}
-                    <View style={styles.recentRight}>
-                      <Text style={styles.recentPoints}>{item.points}</Text>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          isCompleted
-                            ? styles.statusBadgeCompleted
-                            : isCancelled
-                              ? styles.statusBadgeCancelled
-                              : styles.statusBadgePending,
-                        ]}>
-                        <Icon
-                          name={isCompleted ? 'checkmark-circle' : isCancelled ? 'close-circle' : 'time-outline'}
-                          size={11}
-                          color={isCompleted ? '#15803D' : isCancelled ? '#6B7280' : '#B45309'}
-                        />
-                        <Text
-                          style={[
-                            styles.statusBadgeText,
-                            isCompleted
-                              ? styles.statusTextCompleted
-                              : isCancelled
-                                ? styles.statusTextCancelled
-                                : styles.statusTextPending,
-                          ]}>
-                          {item.status}
-                        </Text>
-                      </View>
+                    {/* Step Description */}
+                    <View
+                      style={[
+                        styles.stepTextContainer,
+                        !isLast && { paddingBottom: 22 },
+                      ]}>
+                      <Text style={styles.stepDescription}>
+                        {stepItem.text}
+                      </Text>
                     </View>
                   </View>
-
-                  {!isLast && <View style={styles.recentDivider} />}
                 </View>
               );
             })}
           </View>
-        </View>
-      </ScrollView>
+
+          {/* ===================================================================
+            6. YOUR REFERRALS LIST
+            =================================================================== */}
+          <View style={styles.recentSection}>
+            <View style={styles.recentHeaderRow}>
+              <Text style={styles.recentSectionTitle}>Your Referrals</Text>
+              <View style={styles.referralCountBadge}>
+                <Text style={styles.referralCountText}>
+                  {refreshing && referrals.length === 0
+                    ? '...'
+                    : `${referrals.length} ${referrals.length === 1 ? 'Friend' : 'Friends'}`}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.recentCard}>
+              {refreshing && referrals.length === 0 ? (
+                <View style={styles.inlineLoading}>
+                  <ActivityIndicator size="small" color={colours.primary || '#BF5B21'} />
+                  <Text style={styles.inlineLoadingText}>Loading referrals...</Text>
+                </View>
+              ) : referrals.length === 0 ? (
+                <Text style={styles.emptyReferrals}>
+                  Friends who use your code will show up here.
+                </Text>
+              ) : null}
+              {referrals.map((item, idx) => {
+                const isLast = idx === referrals.length - 1;
+                const isCompleted = item.status === 'Completed';
+                const isCancelled = item.status === 'Cancelled';
+
+                return (
+                  <View key={item.id}>
+                    <View style={styles.recentRow}>
+                      <UserAvatar
+                        uri={item.avatarUrl || ''}
+                        name={item.name || ''}
+                        size={40}
+                        style={styles.recentAvatar}
+                      />
+
+                      {/* Friend Details */}
+                      <View style={styles.recentInfo}>
+                        <Text style={styles.recentName}>{item.name}</Text>
+                        <Text style={styles.recentDate}>{item.date}</Text>
+                      </View>
+
+                      {/* Reward & Status Capsule Tag */}
+                      <View style={styles.recentRight}>
+                        <Text style={styles.recentPoints}>{item.points}</Text>
+                        <View
+                          style={[
+                            styles.statusBadge,
+                            isCompleted
+                              ? styles.statusBadgeCompleted
+                              : isCancelled
+                                ? styles.statusBadgeCancelled
+                                : styles.statusBadgePending,
+                          ]}>
+                          <Icon
+                            name={isCompleted ? 'checkmark-circle' : isCancelled ? 'close-circle' : 'time-outline'}
+                            size={11}
+                            color={isCompleted ? '#15803D' : isCancelled ? '#6B7280' : '#B45309'}
+                          />
+                          <Text
+                            style={[
+                              styles.statusBadgeText,
+                              isCompleted
+                                ? styles.statusTextCompleted
+                                : isCancelled
+                                  ? styles.statusTextCancelled
+                                  : styles.statusTextPending,
+                            ]}>
+                            {item.status}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    {!isLast && <View style={styles.recentDivider} />}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </ScrollView>
       )}
     </GradientBackground>
   );

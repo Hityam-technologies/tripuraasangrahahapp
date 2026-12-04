@@ -21,9 +21,11 @@ import colours from '../../../assets/colours';
 import { tryOnOfferLine } from '../../../lib/text';
 import { useTabBar } from '../../../context/tabBarContext';
 import { useTryOn } from '../../../context/tryOnContext';
+import { useBangles } from '../../../context/banglesContext';
 import { useCatalog } from '../../../context/catalogContext';
 import { usePopup } from '../../../context/popupContext';
 import TryOnPhotoModal from '../../../components/tryOnPhotoModal';
+import BangleTryOnStudio from '../../../components/bangleTryOnStudio';
 
 /**
  * TryOnScreen
@@ -49,9 +51,17 @@ function TryOnScreen({ navigation, route }) {
   const { hideTabBar, showTabBar } = useTabBar();
   const { getSaree, sarees } = useCatalog();
   const { userPhoto, saveTryOnLook, removeTryOnLook, isLookSaved, generateDrape, drapeStatus, tryOnWallet } = useTryOn();
+  const {
+    startTryOnWithBangle,
+    isCurrentBangleLookSaved,
+    toggleSaveCurrentBangleLook,
+  } = useBangles();
   const { showAlert } = usePopup();
   const alive = useRef(true);
   const [drapeOverride, setDrapeOverride] = useState(null);
+  const [studioType, setStudioType] = useState(() =>
+    route?.params?.mode === 'bangle' || route?.params?.bangle ? 'bangle' : 'saree',
+  );
 
   const [selectedSaree, setSelectedSaree] = useState(
     () => route?.params?.product || null,
@@ -78,11 +88,23 @@ function TryOnScreen({ navigation, route }) {
     });
   }, [scanAnim]);
 
-  // React to incoming saree navigation params when route changes
+  // React to incoming saree or bangle navigation params when route changes
   useEffect(() => {
+    const incomingBangle = route?.params?.bangle;
+    const incomingMode = route?.params?.mode;
+    if (incomingBangle) {
+      setStudioType('bangle');
+      startTryOnWithBangle(incomingBangle);
+      return;
+    }
+    if (incomingMode === 'bangle' || incomingMode === 'saree') {
+      setStudioType(incomingMode);
+    }
+
     const targetProduct = route?.params?.product;
     const targetId = targetProduct?.id || route?.params?.sareeId;
     if (targetId) {
+      setStudioType('saree');
       const found = getSaree(targetId) || sarees.find((s) => s.id === targetId);
       if (found) {
         setSelectedSaree(found);
@@ -94,7 +116,7 @@ function TryOnScreen({ navigation, route }) {
         triggerDrapeScan();
       }
     }
-  }, [route?.params, getSaree, sarees, triggerDrapeScan]);
+  }, [route?.params, getSaree, sarees, triggerDrapeScan, startTryOnWithBangle]);
 
   useEffect(() => {
     alive.current = true;
@@ -134,7 +156,7 @@ function TryOnScreen({ navigation, route }) {
   );
 
   useEffect(() => {
-    if (viewMode !== 'drape' || !selectedSaree?.id) return undefined;
+    if (studioType !== 'saree' || viewMode !== 'drape' || !selectedSaree?.id) return undefined;
     let active = true;
     setDrapeOverride(null);
     setIsScanning(true);
@@ -146,7 +168,7 @@ function TryOnScreen({ navigation, route }) {
     return () => {
       active = false;
     };
-  }, [viewMode, selectedSaree?.id, generateDrape]);
+  }, [studioType, viewMode, selectedSaree?.id, generateDrape]);
 
   // Trigger scan when changing modes
   const handleToggleViewMode = useCallback(
@@ -174,13 +196,39 @@ function TryOnScreen({ navigation, route }) {
     [viewMode, fadeAnim, triggerDrapeScan],
   );
 
-  const isSavedInLooks = isLookSaved(selectedSaree?.id);
+  const isSavedInLooks = studioType === 'bangle'
+    ? isCurrentBangleLookSaved
+    : isLookSaved(selectedSaree?.id);
 
   // Toggle Save Look to profile from header save icon
   const handleSaveLook = useCallback(() => {
+    if (studioType === 'bangle') {
+      const outcome = toggleSaveCurrentBangleLook();
+      if (outcome.empty) {
+        showAlert({
+          title: 'Add Bangles First',
+          message: 'Place at least one bangle on the hand to save your wrist look.',
+        });
+        return;
+      }
+      if (outcome.saved) {
+        showAlert({
+          title: 'Bangle Look Saved!',
+          message: 'This wrist stack has been saved to "Your Try-On Looks" in Wardrobe.',
+          type: 'success',
+        });
+      } else {
+        showAlert({
+          title: 'Look Removed',
+          message: 'This wrist stack has been removed from Your Try-On Looks.',
+        });
+      }
+      return;
+    }
+
     if (!selectedSaree) return;
 
-    if (isSavedInLooks) {
+    if (isLookSaved(selectedSaree.id)) {
       removeTryOnLook(selectedSaree.id);
       showAlert({
         title: 'Look Removed',
@@ -204,7 +252,16 @@ function TryOnScreen({ navigation, route }) {
         type: 'success',
       });
     }
-  }, [selectedSaree, userPhoto, saveTryOnLook, removeTryOnLook, isSavedInLooks, showAlert]);
+  }, [
+    studioType,
+    toggleSaveCurrentBangleLook,
+    selectedSaree,
+    userPhoto,
+    saveTryOnLook,
+    removeTryOnLook,
+    isLookSaved,
+    showAlert,
+  ]);
 
   // Active image to display
   const currentImageSource =
@@ -226,7 +283,7 @@ function TryOnScreen({ navigation, route }) {
           1. SAME HEADER WITH SAVE ICON IN TOP RIGHT OVER GRADIENT BG
          ========================================================================= */}
       <ScreenHeader
-        title="AI Drape Studio"
+        title={studioType === 'bangle' ? 'Bangle Studio' : 'AI Drape Studio'}
         onBackPress={() => {
           if (navigation?.canGoBack?.()) {
             navigation.goBack();
@@ -258,14 +315,67 @@ function TryOnScreen({ navigation, route }) {
         }
       />
 
-      {tryOnWallet ? (
-        <Text style={styles.walletLine}>{tryOnOfferLine(tryOnWallet)}</Text>
-      ) : null}
+      {/* Studio Switcher: Saree Drape | Bangle Hand */}
+      <View style={styles.studioSwitchRow}>
+        <View style={styles.studioSwitchTrack}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setStudioType('saree')}
+            style={[
+              styles.studioSwitchTab,
+              studioType === 'saree' && styles.studioSwitchTabActive,
+            ]}>
+            <Icon
+              name="sparkles-outline"
+              size={13}
+              color={studioType === 'saree' ? (colours.saffron || '#BF5B21') : '#6E655B'}
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              style={[
+                styles.studioSwitchText,
+                studioType === 'saree' && styles.studioSwitchTextActive,
+              ]}>
+              Saree Drape
+            </Text>
+          </TouchableOpacity>
 
-      {/* =========================================================================
-          2. MINIMAL USER PHOTO BAR: PHOTO + CHANGE OPTION ONLY
-         ========================================================================= */}
-      <View style={styles.userPhotoRow}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setStudioType('bangle')}
+            style={[
+              styles.studioSwitchTab,
+              studioType === 'bangle' && styles.studioSwitchTabActive,
+            ]}>
+            <Icon
+              name="ellipse-outline"
+              size={13}
+              color={studioType === 'bangle' ? (colours.saffron || '#BF5B21') : '#6E655B'}
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              style={[
+                styles.studioSwitchText,
+                studioType === 'bangle' && styles.studioSwitchTextActive,
+              ]}>
+              Bangle Hand
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {studioType === 'bangle' ? (
+        <BangleTryOnStudio bottomInset={bottomInset} />
+      ) : (
+        <>
+          {tryOnWallet ? (
+            <Text style={styles.walletLine}>{tryOnOfferLine(tryOnWallet)}</Text>
+          ) : null}
+
+          {/* =========================================================================
+              2. MINIMAL USER PHOTO BAR: PHOTO + CHANGE OPTION ONLY
+             ========================================================================= */}
+          <View style={styles.userPhotoRow}>
         <View style={styles.photoLeft}>
           {userPhoto ? (
             <Image
@@ -403,45 +513,83 @@ function TryOnScreen({ navigation, route }) {
         <View style={styles.bottomCardRow}>
           {/* Left: Provenance and Saree Title */}
           <View style={styles.sareeTextLeft}>
-            {(selectedSaree.brand || selectedSaree.weave) && (
+            {(selectedSaree?.brand || selectedSaree?.weave) && (
               <Text style={styles.sareeProvenance} numberOfLines={1}>
                 {[selectedSaree?.brand, selectedSaree?.weave].filter(Boolean).join(' • ') || '-'}
               </Text>
             )}
             <Text style={styles.sareeTitle} numberOfLines={1}>
-              {selectedSaree.title || selectedSaree.name}
+              {selectedSaree?.title || selectedSaree?.name || 'Select a Saree'}
             </Text>
           </View>
 
           {/* Right: View Details Button */}
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => {
-              navigation?.navigate?.('CardDetail', {
-                sareeId: selectedSaree.id,
-                product: selectedSaree,
-              });
-            }}
-            style={styles.viewDetailsButton}>
-            <Text style={styles.viewDetailsText}>View Details</Text>
-            <Icon name="arrow-forward" size={13} color="#FFFFFF" style={{ marginLeft: 5 }} />
-          </TouchableOpacity>
+          {selectedSaree && (
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => {
+                navigation?.navigate?.('CardDetail', {
+                  sareeId: selectedSaree.id,
+                  product: selectedSaree,
+                });
+              }}
+              style={styles.viewDetailsButton}>
+              <Text style={styles.viewDetailsText}>View Details</Text>
+              <Icon name="arrow-forward" size={13} color="#FFFFFF" style={{ marginLeft: 5 }} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
-      {/* 2-Option Photo Selector Modal */}
-      <TryOnPhotoModal
-        visible={isPhotoModalOpen}
-        onClose={() => {
-          setIsPhotoModalOpen(false);
-          triggerDrapeScan();
-        }}
-      />
+          {/* 2-Option Photo Selector Modal */}
+          <TryOnPhotoModal
+            visible={isPhotoModalOpen}
+            onClose={() => {
+              setIsPhotoModalOpen(false);
+              triggerDrapeScan();
+            }}
+          />
+        </>
+      )}
     </GradientBackground>
   );
 }
 
 const styles = StyleSheet.create({
+  studioSwitchRow: {
+    paddingHorizontal: 16,
+    marginBottom: 4,
+  },
+  studioSwitchTrack: {
+    flexDirection: 'row',
+    backgroundColor: '#EFEBE3',
+    borderRadius: 15,
+    padding: 3,
+  },
+  studioSwitchTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
+  studioSwitchTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  studioSwitchText: {
+    fontFamily: 'Manrope-Bold',
+    fontSize: 12.5,
+    color: '#544C42',
+  },
+  studioSwitchTextActive: {
+    color: colours.saffron || '#BF5B21',
+  },
   screenContainer: {
     flex: 1,
     backgroundColor: '#FFFFFF',

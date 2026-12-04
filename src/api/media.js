@@ -1,3 +1,5 @@
+import { formatInr, parseNumericPrice } from '../lib/text';
+
 /**
  * ImageKit answers a .jpg link with a WebP file when the phone asks for one.
  * The card then draws a blank box. Force a JPEG so the bytes match the link.
@@ -102,5 +104,45 @@ export function presentSaree(row) {
     image,
     images: images.length ? images : (image ? [image] : []),
     tryOnImage: imageSource(row.tryOnImage) || image,
+  };
+}
+
+/**
+ * Normalize an admin bangle payload into visual & price fields (image, overlay strip,
+ * title, price, category, motif) without fabricating long spec descriptions.
+ */
+export function presentBangle(row) {
+  if (!row) return null;
+  const images = (Array.isArray(row.images) ? row.images : [])
+    .map((image) => imageSource(image?.url || image))
+    .filter(Boolean);
+  const image = imageSource(row.image || row.coverImageUrl) || images[0] || null;
+  const overlayImage = imageSource(
+    row.overlayImage || row.overlayUrl || row.handOverlayUrl || row.tryOnOverlayUrl,
+  );
+  const numericPrice = parseNumericPrice(
+    row.numericPrice ?? row.price ?? row.amount ?? 0,
+  );
+  const formattedPrice =
+    numericPrice > 0
+      ? formatInr(numericPrice)
+      : typeof row.price === 'string'
+        ? row.price.trim()
+        : '';
+
+  return {
+    id: row.id || row._id || String(row.title || 'bangle').toLowerCase().replace(/\s+/g, '-'),
+    title: row.title || row.name || 'Bangle',
+    price: formattedPrice,
+    numericPrice,
+    category: row.category || 'all',
+    motif: row.motif || row.finish || 'temple',
+    bandThickness: row.bandThickness || 'medium',
+    thicknessPx: Number(row.thicknessPx) || (row.bandThickness === 'kada' ? 14 : row.bandThickness === 'thin' ? 7.5 : 10.5),
+    palette: row.palette || null,
+    image,
+    images: images.length ? images : (image ? [image] : []),
+    overlayImage,
+    isAdminAsset: Boolean(image || overlayImage),
   };
 }

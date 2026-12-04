@@ -22,3 +22,23 @@ export function dash(value) {
   const text = String(value).trim();
   return text || '-';
 }
+
+export function parseNumericPrice(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string') {
+    const cleaned = value.replace(/[^0-9.]/g, '');
+    const parsed = Number(cleaned);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+export function formatInr(value) {
+  const num = Math.round(parseNumericPrice(value));
+  if (!num) return '';
+  const str = String(num);
+  if (str.length <= 3) return `₹${str}`;
+  const lastThree = str.slice(-3);
+  const rest = str.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return `₹${rest},${lastThree}`;
+}

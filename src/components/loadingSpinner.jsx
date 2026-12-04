@@ -78,7 +78,7 @@ export function LoadingOverlay({
       transparent={transparent}
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={() => {}}>
+      onRequestClose={() => { }}>
       <View style={styles.overlay}>
         <View style={styles.overlayCard}>
           <LoadingSpinner />

@@ -769,28 +769,28 @@ function HomeScreen({ navigation }) {
             {loading && sarees.length === 0 ? (
               <SectionLoader message="Loading collection..." minHeight={220} />
             ) : (
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                justifyContent: responsiveColumns > 1 ? 'space-between' : 'flex-start',
-                rowGap: isSmallDevice ? 12 : 14,
-              }}>
-              {topPicksProducts.map((item) => (
-                <SareeProductCard
-                  key={`${item.id}-${cardLayout}`}
-                  product={item}
-                  cardWidth={cardWidth}
-                  isWishlisted={!!wishlist[item.id]}
-                  onPress={openProduct}
-                  onTryOn={(prod) => setTryOnConfirmSaree(prod)}
-                  onToggleWishlist={toggleWishlist}
-                  style={{
-                    marginBottom: isWide ? 18 : (isSmallDevice ? 14 : 16),
-                  }}
-                />
-              ))}
-            </View>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  justifyContent: responsiveColumns > 1 ? 'space-between' : 'flex-start',
+                  rowGap: isSmallDevice ? 12 : 14,
+                }}>
+                {topPicksProducts.map((item) => (
+                  <SareeProductCard
+                    key={`${item.id}-${cardLayout}`}
+                    product={item}
+                    cardWidth={cardWidth}
+                    isWishlisted={!!wishlist[item.id]}
+                    onPress={openProduct}
+                    onTryOn={(prod) => setTryOnConfirmSaree(prod)}
+                    onToggleWishlist={toggleWishlist}
+                    style={{
+                      marginBottom: isWide ? 18 : (isSmallDevice ? 14 : 16),
+                    }}
+                  />
+                ))}
+              </View>
             )}
 
             {/* Empty Search State */}

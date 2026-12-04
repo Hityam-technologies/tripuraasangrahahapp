@@ -17,13 +17,17 @@ import GradientBackground from '../../../components/gradientBackground';
 import ScreenHeader from '../../../components/screenHeader';
 import BottomSheet from '../../../components/bottomSheet';
 import SareeProductCard from '../../../components/sareeProductCard';
+import BangleProductCard from '../../../components/bangleProductCard';
+import BangleHandCanvas from '../../../components/bangleHandCanvas';
 import TryOnConfirmModal from '../../../components/tryOnConfirmModal';
 import { useWardrobe } from '../../../context/wardrobeContext';
 import { useTryOn } from '../../../context/tryOnContext';
+import { useBangles } from '../../../context/banglesContext';
 import { useTabBar } from '../../../context/tabBarContext';
 import { useCatalog } from '../../../context/catalogContext';
 import { useLoading } from '../../../context/loadingContext';
 import { usePopup } from '../../../context/popupContext';
+import { formatInr, parseNumericPrice } from '../../../lib/text';
 import { SectionLoader } from '../../../components/loadingSpinner';
 
 /**
@@ -83,9 +87,23 @@ function WardrobeScreen({ navigation }) {
   }, [screenWidth, hPadding, cardGap, responsiveColumns]);
 
   // Global Wardrobe & TryOn Contexts
-  const { wishlist, wishlistItems, toggleWishlist, removeFromWishlist } =
-    useWardrobe();
+  const {
+    wishlist,
+    wishlistItems,
+    toggleWishlist,
+    removeFromWishlist,
+  } = useWardrobe();
   const { tryOnLooks, removeTryOnLook, userPhoto } = useTryOn();
+  const {
+    savedBangles,
+    savedBangleItems,
+    toggleSavedBangle,
+    savedBangleLooks,
+    removeBangleLook,
+    loadBangleLook,
+    startTryOnWithBangle,
+    getBangle,
+  } = useBangles();
   const { getSaree, loading: catalogLoading } = useCatalog();
   const { hideTabBar, showTabBar } = useTabBar();
   const { navigateWithLoading } = useLoading();
@@ -130,8 +148,8 @@ function WardrobeScreen({ navigation }) {
 
   const hasItems =
     wardrobeSection === 'saved'
-      ? wishlistItems.length > 0
-      : tryOnLooks.length > 0;
+      ? wishlistItems.length + savedBangleItems.length > 0
+      : tryOnLooks.length + savedBangleLooks.length > 0;
 
   const handleRemoveLook = (sareeId, title) => {
     showConfirm({
@@ -142,6 +160,18 @@ function WardrobeScreen({ navigation }) {
       destructive: true,
       icon: 'trash-outline',
       onConfirm: () => removeTryOnLook(sareeId),
+    });
+  };
+
+  const handleRemoveBangleLook = (lookId, title) => {
+    showConfirm({
+      title: 'Remove Look',
+      message: `Remove "${title}" from your saved bangle looks?`,
+      confirmText: 'Remove',
+      cancelText: 'Cancel',
+      destructive: true,
+      icon: 'trash-outline',
+      onConfirm: () => removeBangleLook(lookId),
     });
   };
 
@@ -234,7 +264,7 @@ function WardrobeScreen({ navigation }) {
                     ? (colours.saffron || '#BF5B21')
                     : '#544C42',
               }}>
-              Saved Sarees ({wishlistItems.length})
+              Saved ({wishlistItems.length + savedBangleItems.length})
             </Text>
           </TouchableOpacity>
 
@@ -277,7 +307,7 @@ function WardrobeScreen({ navigation }) {
                     ? (colours.saffron || '#BF5B21')
                     : '#544C42',
               }}>
-              Try-On Looks ({tryOnLooks.length})
+              Try-On Looks ({tryOnLooks.length + savedBangleLooks.length})
             </Text>
           </TouchableOpacity>
         </View>
@@ -299,36 +329,86 @@ function WardrobeScreen({ navigation }) {
            ===================================================================== */}
         {wardrobeSection === 'saved' && (
           <>
-            {catalogLoading && wishlistItems.length === 0 ? (
+            {catalogLoading && wishlistItems.length === 0 && savedBangleItems.length === 0 ? (
               <SectionLoader message="Loading wardrobe..." minHeight={220} />
-            ) : wishlistItems.length > 0 ? (
-              <View
-                style={{
-                  paddingHorizontal: hPadding,
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  justifyContent:
-                    responsiveColumns > 1 ? 'space-between' : 'flex-start',
-                  rowGap: isSmallDevice ? 12 : 14,
-                }}>
-                {wishlistItems.map((item) => (
-                  <SareeProductCard
-                    key={`${item.id}-${cardLayout}`}
-                    product={item}
-                    cardWidth={cardWidth}
-                    isWishlisted={!!wishlist[item.id]}
-                    showRemoveButton={true}
-                    onRemoveFromWishlist={removeFromWishlist}
-                    onPress={openProduct}
-                    onTryOn={(prod) => {
-                      setTryOnConfirmSaree(prod);
-                    }}
-                    onToggleWishlist={toggleWishlist}
+            ) : wishlistItems.length > 0 || savedBangleItems.length > 0 ? (
+              <View>
+                {wishlistItems.length > 0 && (
+                  <View
                     style={{
-                      marginBottom: isWide ? 18 : (isSmallDevice ? 12 : 14),
-                    }}
-                  />
-                ))}
+                      paddingHorizontal: hPadding,
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      justifyContent:
+                        responsiveColumns > 1 ? 'space-between' : 'flex-start',
+                      rowGap: isSmallDevice ? 12 : 14,
+                    }}>
+                    {wishlistItems.map((item) => (
+                      <SareeProductCard
+                        key={`${item.id}-${cardLayout}`}
+                        product={item}
+                        cardWidth={cardWidth}
+                        isWishlisted={!!wishlist[item.id]}
+                        showRemoveButton={true}
+                        onRemoveFromWishlist={removeFromWishlist}
+                        onPress={openProduct}
+                        onTryOn={(prod) => {
+                          setTryOnConfirmSaree(prod);
+                        }}
+                        onToggleWishlist={toggleWishlist}
+                        style={{
+                          marginBottom: isWide ? 18 : (isSmallDevice ? 12 : 14),
+                        }}
+                      />
+                    ))}
+                  </View>
+                )}
+
+                {savedBangleItems.length > 0 && (
+                  <View style={{ paddingHorizontal: hPadding, marginTop: wishlistItems.length > 0 ? 10 : 0 }}>
+                    {wishlistItems.length > 0 && (
+                      <Text
+                        style={{
+                          fontFamily: 'Comfortaa-Bold',
+                          fontSize: 16,
+                          color: '#161413',
+                          marginBottom: 10,
+                        }}>
+                        Saved Bangles
+                      </Text>
+                    )}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        justifyContent:
+                          responsiveColumns > 1 ? 'space-between' : 'flex-start',
+                        rowGap: isSmallDevice ? 12 : 14,
+                      }}>
+                      {savedBangleItems.map((bangle) => (
+                        <BangleProductCard
+                          key={`wb-${bangle.id}-${cardLayout}`}
+                          bangle={bangle}
+                          cardWidth={cardWidth}
+                          isSaved={!!savedBangles[bangle.id]}
+                          showRemoveButton={true}
+                          onPress={(item) => {
+                            startTryOnWithBangle(item);
+                            openTryOn({ mode: 'bangle', bangle: item });
+                          }}
+                          onTryOn={(item) => {
+                            startTryOnWithBangle(item);
+                            openTryOn({ mode: 'bangle', bangle: item });
+                          }}
+                          onToggleSave={toggleSavedBangle}
+                          style={{
+                            marginBottom: isWide ? 18 : (isSmallDevice ? 12 : 14),
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                )}
               </View>
             ) : (
               /* Clean Empty State for Saved Sarees */
@@ -417,7 +497,7 @@ function WardrobeScreen({ navigation }) {
            ===================================================================== */}
         {wardrobeSection === 'tryon' && (
           <>
-            {tryOnLooks.length > 0 ? (
+            {tryOnLooks.length > 0 || savedBangleLooks.length > 0 ? (
               <View
                 style={{
                   paddingHorizontal: hPadding,
@@ -427,6 +507,125 @@ function WardrobeScreen({ navigation }) {
                     responsiveColumns > 1 ? 'space-between' : 'flex-start',
                   rowGap: isSmallDevice ? 12 : 14,
                 }}>
+                {savedBangleLooks.map((look) => {
+                  const previewStack = (look.stackIds || [])
+                    .map((id, idx) => {
+                      const b = getBangle(id);
+                      return b ? { uid: `${look.id}_${idx}`, bangleId: id, bangle: b } : null;
+                    })
+                    .filter(Boolean);
+                  const lookTotal = previewStack.reduce(
+                    (sum, slot) => sum + parseNumericPrice(slot.bangle?.numericPrice ?? slot.bangle?.price),
+                    0,
+                  );
+                  const lookTotalText = lookTotal > 0 ? formatInr(lookTotal) : '';
+                  return (
+                    <View
+                      key={look.id}
+                      style={{
+                        width: cardWidth,
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: 18,
+                        overflow: 'hidden',
+                        borderWidth: 1,
+                        borderColor: '#EFECE6',
+                        shadowColor: '#000000',
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.05,
+                        shadowRadius: 8,
+                        elevation: 2,
+                        marginBottom: isWide ? 18 : (isSmallDevice ? 12 : 14),
+                      }}>
+                      <TouchableOpacity
+                        activeOpacity={0.92}
+                        onPress={() => {
+                          loadBangleLook(look);
+                          openTryOn({ mode: 'bangle' });
+                        }}
+                        style={{
+                          width: '100%',
+                          aspectRatio: isWide ? 16 / 11 : 3 / 4,
+                          backgroundColor: '#F8F6F2',
+                        }}>
+                        <BangleHandCanvas
+                          stack={previewStack}
+                          skinToneId={look.skinToneId || 'wheatish'}
+                        />
+                      </TouchableOpacity>
+
+                      <View style={{ paddingHorizontal: 10, paddingTop: 8 }}>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: 'Comfortaa-Bold',
+                            fontSize: 12.5,
+                            color: '#161413',
+                          }}>
+                          {look.title}
+                        </Text>
+                        {lookTotalText ? (
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              fontFamily: 'Manrope-Bold',
+                              fontSize: 12,
+                              color: '#161413',
+                              marginTop: 2,
+                            }}>
+                            {lookTotalText}
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      <View style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8 }}>
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => {
+                            loadBangleLook(look);
+                            openTryOn({ mode: 'bangle' });
+                          }}
+                          style={{
+                            height: 32,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: colours.saffron || '#BF5B21',
+                            borderRadius: 10,
+                          }}>
+                          <Icon name="sparkles" size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
+                          <Text style={{ fontFamily: 'Manrope-Bold', fontSize: 11, color: '#FFFFFF' }}>
+                            Open Studio
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => handleRemoveBangleLook(look.id, look.title)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          paddingVertical: isSmallDevice ? 6 : 7.5,
+                          borderTopWidth: 1,
+                          borderTopColor: '#F5EFEB',
+                          backgroundColor: '#FAFAF8',
+                          gap: 5,
+                        }}>
+                        <Icon name="trash-outline" size={isSmallDevice ? 12 : 13.5} color="#8A8277" />
+                        <Text
+                          style={{
+                            fontFamily: 'Manrope-SemiBold',
+                            fontSize: isSmallDevice ? 10.5 : 11.5,
+                            color: '#6E675D',
+                          }}>
+                          Remove Look
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+
                 {tryOnLooks.map((look) => {
                   const fullSaree = getSaree(look.sareeId) || {
                     id: look.sareeId,

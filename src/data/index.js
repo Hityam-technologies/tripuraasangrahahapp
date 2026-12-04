@@ -1,5 +1,6 @@
 /** Shared static UI helpers (not product catalog data). */
 export * from './countryCodes';
+export * from './bangles';
 
 /** Collection filter chips — UI labels only; catalog items always come from the API. */
 export const SORT_OPTIONS = [

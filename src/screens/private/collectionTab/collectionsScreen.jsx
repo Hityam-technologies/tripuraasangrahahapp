@@ -19,6 +19,8 @@ import BackButton from '../../../components/backButton';
 import ScreenHeader from '../../../components/screenHeader';
 import BottomSheet from '../../../components/bottomSheet';
 import SareeProductCard from '../../../components/sareeProductCard';
+import BangleProductCard from '../../../components/bangleProductCard';
+import BangleArtwork from '../../../components/bangleArtwork';
 import CategoryStoryBar from '../../../components/categoryStoryBar';
 import SearchBar from '../../../components/searchBar';
 import TryOnConfirmModal from '../../../components/tryOnConfirmModal';
@@ -26,6 +28,7 @@ import CartHeaderButton from '../../../components/cartHeaderButton';
 import { ButtonSpinner, SectionLoader } from '../../../components/loadingSpinner';
 import { useTabBar } from '../../../context/tabBarContext';
 import { useWishlist } from '../../../context/wardrobeContext';
+import { useBangles } from '../../../context/banglesContext';
 import { useCart } from '../../../context/cartContext';
 import { SORT_OPTIONS, QUICK_CHIPS } from '../../../data';
 import { useCatalog } from '../../../context/catalogContext';
@@ -75,6 +78,13 @@ function CollectionsScreen({ navigation, route }) {
 
   const isWide = responsiveColumns === 1;
 
+  // Active Catalog Mode: 'sarees' | 'bangles'
+  const [catalogMode, setCatalogMode] = useState(() =>
+    route?.params?.catalogMode === 'bangles' ? 'bangles' : 'sarees',
+  );
+  const [bangleCategory, setBangleCategory] = useState('all');
+  const [selectedBangle, setSelectedBangle] = useState(null);
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState(
@@ -83,6 +93,13 @@ function CollectionsScreen({ navigation, route }) {
   const [activeQuickChip, setActiveQuickChip] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const { wishlist, toggleWishlist } = useWishlist();
+  const {
+    bangles,
+    bangleCategories,
+    savedBangles,
+    toggleSavedBangle,
+    startTryOnWithBangle,
+  } = useBangles();
   const { addToCart, isInCart } = useCart();
   const { navigateWithLoading } = useLoading();
   const [isAddingCart, setIsAddingCart] = useState(false);
@@ -104,8 +121,16 @@ function CollectionsScreen({ navigation, route }) {
     return () => clearTimeout(timer);
   }, [selectedProductId]);
 
-  // Sync route params when navigated with a product or category (from Home)
+  // Sync route params when navigated with a product, category, or bangle catalog mode (from Home)
   useEffect(() => {
+    if (route?.params?.catalogMode === 'bangles' || route?.params?.catalogMode === 'sarees') {
+      setCatalogMode(route.params.catalogMode);
+      setSearchQuery('');
+      mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    }
+    if (route?.params?.bangleCategory !== undefined) {
+      setBangleCategory(route.params.bangleCategory);
+    }
     if (route?.params?.category !== undefined) {
       setActiveCategory(route.params.category);
       setSearchQuery('');
@@ -116,7 +141,13 @@ function CollectionsScreen({ navigation, route }) {
       setSelectedProduct(route.params.product);
       setQuickViewImageIndex(0);
     }
-  }, [route?.params?.category, route?.params?.timestamp, route?.params?.product]);
+  }, [
+    route?.params?.catalogMode,
+    route?.params?.bangleCategory,
+    route?.params?.category,
+    route?.params?.timestamp,
+    route?.params?.product,
+  ]);
 
   // Show tab bar on focus
   useEffect(() => {
@@ -194,6 +225,40 @@ function CollectionsScreen({ navigation, route }) {
     return result;
   }, [activeCategory, activeQuickChip, searchQuery, sortBy, sarees]);
 
+  const filteredBangles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = bangles.filter((item) => {
+      if (bangleCategory !== 'all' && item.category !== bangleCategory) {
+        return false;
+      }
+      if (q && !item.title.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+    if (sortBy === 'price_asc') {
+      list.sort((a, b) => (a.numericPrice || 0) - (b.numericPrice || 0));
+    } else if (sortBy === 'price_desc') {
+      list.sort((a, b) => (b.numericPrice || 0) - (a.numericPrice || 0));
+    }
+    return list;
+  }, [bangles, bangleCategory, searchQuery, sortBy]);
+
+  const openBangleTryOn = useCallback(
+    (bangleItem) => {
+      if (bangleItem) {
+        startTryOnWithBangle(bangleItem);
+        navigateWithLoading(navigation, 'TryOnTab', {
+          mode: 'bangle',
+          bangle: bangleItem,
+        });
+      } else {
+        navigateWithLoading(navigation, 'TryOnTab', { mode: 'bangle' });
+      }
+    },
+    [startTryOnWithBangle, navigateWithLoading, navigation],
+  );
+
   // Handle Scroll to hide/show bottom tab bar
   const handleScroll = (event) => {
     const currentY = event.nativeEvent.contentOffset.y;
@@ -236,66 +301,169 @@ function CollectionsScreen({ navigation, route }) {
         }
       />
 
+      {/* Sarees | Bangles Catalog Switcher */}
+      <View style={{ paddingHorizontal: hPadding, marginBottom: 10 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: '#EFEBE3',
+            borderRadius: 16,
+            padding: 3,
+          }}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setCatalogMode('sarees');
+              setSearchQuery('');
+              mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 13,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: catalogMode === 'sarees' ? '#FFFFFF' : 'transparent',
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: catalogMode === 'sarees' ? 0.08 : 0,
+              shadowRadius: 3,
+              elevation: catalogMode === 'sarees' ? 2 : 0,
+            }}>
+            <Text
+              style={{
+                fontFamily: 'Manrope-Bold',
+                fontSize: 13,
+                color: catalogMode === 'sarees' ? (colours.saffron || '#BF5B21') : '#544C42',
+              }}>
+              Sarees
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setCatalogMode('bangles');
+              setSearchQuery('');
+              mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 13,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: catalogMode === 'bangles' ? '#FFFFFF' : 'transparent',
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: catalogMode === 'bangles' ? 0.08 : 0,
+              shadowRadius: 3,
+              elevation: catalogMode === 'bangles' ? 2 : 0,
+            }}>
+            <Text
+              style={{
+                fontFamily: 'Manrope-Bold',
+                fontSize: 13,
+                color: catalogMode === 'bangles' ? (colours.saffron || '#BF5B21') : '#544C42',
+              }}>
+              Bangles
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Search Bar & Saffron View Changer Component */}
       <View style={{ paddingHorizontal: hPadding, paddingBottom: 10 }}>
         <SearchBar
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Search weaves, silks, zaris..."
+          placeholder={
+            catalogMode === 'bangles'
+              ? 'Search bangles, kadas, bridal...'
+              : 'Search weaves, silks, zaris...'
+          }
           cardLayout={cardLayout}
           onToggleLayout={() => setCardLayout((prev) => (prev === 'grid' ? 'wide' : 'grid'))}
         />
       </View>
 
-      {/* =========================================================================
-          2. SCROLLABLE CATALOG FEED WITH STICKY 2ND FILTER BAR
-         ========================================================================= */}
-      <Animated.ScrollView
-        ref={mainScrollRef}
-        style={{ flex: 1 }}
-        stickyHeaderIndices={[1]}
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled={true}
-        overScrollMode="always"
-        contentContainerStyle={{
-          paddingBottom: 130, // Clearance for floating bottom navigation bar
-        }}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={handleScroll}
-        bounces={true}>
-        {/* =====================================================================
-            [CHILD 0] CATEGORY STORY BUTTONS (Shared Identical Component with HomeScreen)
-           ===================================================================== */}
-        <View style={{ paddingTop: 8, marginBottom: 14 }}>
-          <CategoryStoryBar
-            categories={categories}
-            activeCategory={activeCategory}
-            onSelectCategory={setActiveCategory}
-            contentContainerStyle={{
-              paddingHorizontal: hPadding,
-            }}
-          />
-        </View>
+      {catalogMode === 'bangles' ? (
+        <Animated.ScrollView
+          ref={mainScrollRef}
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={true}
+          overScrollMode="always"
+          contentContainerStyle={{ paddingBottom: 130 }}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={handleScroll}
+          bounces={true}>
+          {/* Interactive Hand Simulator Studio Banner */}
+          <View style={{ paddingHorizontal: hPadding, paddingTop: 4, marginBottom: 12 }}>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => openBangleTryOn(null)}
+              style={{
+                backgroundColor: colours.maroon || '#6B1728',
+                borderRadius: 18,
+                padding: 14,
+                borderWidth: 1,
+                borderColor: 'rgba(212, 175, 55, 0.35)',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}>
+              <View
+                style={{
+                  width: 58,
+                  height: 50,
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(212, 175, 55, 0.4)',
+                  backgroundColor: '#FFFDF7',
+                }}>
+                <BangleArtwork bangle={bangles[0]} idPrefix="coll_banner_" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: 'Comfortaa-Bold',
+                    fontSize: 15,
+                    color: '#FFFFFF',
+                    marginBottom: 2,
+                  }}>
+                  Bangle Hand Try-On Studio
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: 'Manrope-Medium',
+                    fontSize: 11.5,
+                    color: '#F5E8C8',
+                  }}>
+                  Mix, stack & preview bangles live on hand
+                </Text>
+              </View>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: colours.saffron || '#BF5B21',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Icon name="arrow-forward" size={16} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
+          </View>
 
-        {/* =====================================================================
-            [CHILD 1] 2ND FILTER BAR & SORT STRIP (STICKY: GETS FIXED ON TOP WHEN SCROLLED)
-           ===================================================================== */}
-        <View
-          style={{
-            paddingTop: 6,
-            paddingBottom: 8,
-            zIndex: 10,
-          }}>
+          {/* Bangle Sort & Style Chips */}
           <ScrollView
             horizontal
-            nestedScrollEnabled={true}
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              paddingHorizontal: hPadding,
-              gap: 8,
-            }}>
-            {/* Sort Pill */}
+            contentContainerStyle={{ paddingHorizontal: hPadding, gap: 8, marginBottom: 14 }}>
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => {
@@ -320,105 +488,43 @@ function CollectionsScreen({ navigation, route }) {
               <Text
                 style={{
                   fontFamily: 'Manrope-Bold',
-                  fontSize: 12.8,
+                  fontSize: 12.5,
                   color: '#161413',
                   letterSpacing: -0.2,
                 }}>
                 {SORT_OPTIONS.find((s) => s.id === sortBy)?.label}
               </Text>
             </TouchableOpacity>
-
-            {/* Quick Filter Chips */}
-            {QUICK_CHIPS.map((chip) => {
-              const isChipActive = activeQuickChip === chip.id;
+            {bangleCategories.map((cat) => {
+              const active = bangleCategory === cat.id;
               return (
                 <TouchableOpacity
-                  key={chip.id}
-                  activeOpacity={0.75}
-                  onPress={() => setActiveQuickChip(chip.id)}
+                  key={cat.id}
+                  activeOpacity={0.78}
+                  onPress={() => setBangleCategory(cat.id)}
                   style={{
                     paddingHorizontal: 14,
                     paddingVertical: 7,
                     borderRadius: 20,
-                    backgroundColor: isChipActive
-                      ? colours.saffronSoft || '#FDF2EB'
-                      : '#FFFFFF',
+                    backgroundColor: active ? (colours.saffronSoft || '#FDF2EB') : '#FFFFFF',
                     borderWidth: 1,
-                    borderColor: isChipActive
-                      ? colours.saffron || '#BF5B21'
-                      : '#E8E4DC',
+                    borderColor: active ? (colours.saffron || '#BF5B21') : '#E8E4DC',
                   }}>
                   <Text
                     style={{
                       fontFamily: 'Manrope-Bold',
-                      fontSize: 12.8,
-                      letterSpacing: -0.2,
-                      color: isChipActive
-                        ? colours.saffron || '#BF5B21'
-                        : '#443D34',
+                      fontSize: 12.5,
+                      color: active ? (colours.saffron || '#BF5B21') : '#443D34',
                     }}>
-                    {chip.label}
+                    {cat.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
-        </View>
 
-        {/* =====================================================================
-            [CHILD 2] SCROLLABLE CONTENT (Products Grid Below)
-           ===================================================================== */}
-        <View style={{ paddingTop: 4 }}>
-          {/* Active Category / Filter Reset Strip */}
-          {(activeCategory !== 'all' || activeQuickChip !== 'all' || searchQuery.length > 0) && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                paddingHorizontal: hPadding,
-                marginBottom: 8,
-              }}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  setActiveCategory('all');
-                  setActiveQuickChip('all');
-                  setSearchQuery('');
-                  setSortBy('featured');
-                }}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Manrope-Bold',
-                    fontSize: 12,
-                    color: colours.saffron || '#BF5B21',
-                  }}>
-                  Reset All
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* =====================================================================
-              PRODUCT FEED (Clean Responsive Saree Grid with Generous Gaps)
-             ===================================================================== */}
-          {loading && sarees.length === 0 ? (
-            <SectionLoader message="Loading collection..." minHeight={260} />
-          ) : error && sarees.length === 0 ? (
-            <View style={{ paddingHorizontal: hPadding, paddingVertical: 40, alignItems: 'center' }}>
-              <Text
-                onPress={refresh}
-                style={{
-                  fontFamily: 'Manrope-SemiBold',
-                  fontSize: 13,
-                  color: colours.blue,
-                  textAlign: 'center',
-                }}>
-                {error} Tap to retry.
-              </Text>
-            </View>
-          ) : (
+          {/* Bangles Visual Grid (No Details / Visual-Only Cards) */}
+          {filteredBangles.length > 0 ? (
             <View
               style={{
                 paddingHorizontal: hPadding,
@@ -427,36 +533,23 @@ function CollectionsScreen({ navigation, route }) {
                 justifyContent: responsiveColumns > 1 ? 'space-between' : 'flex-start',
                 rowGap: isSmallDevice ? 12 : 14,
               }}>
-              {filteredProducts.map((item) => (
-                <SareeProductCard
+              {filteredBangles.map((item) => (
+                <BangleProductCard
                   key={`${item.id}-${cardLayout}`}
-                  product={item}
+                  bangle={item}
                   cardWidth={cardWidth}
-                  isWishlisted={!!wishlist[item.id]}
-                  onPress={openProduct}
-                  onTryOn={(prod) => {
-                    setTryOnConfirmSaree(prod);
-                  }}
-                  onToggleWishlist={toggleWishlist}
+                  isSaved={!!savedBangles[item.id]}
+                  onPress={setSelectedBangle}
+                  onTryOn={openBangleTryOn}
+                  onToggleSave={toggleSavedBangle}
                   style={{
                     marginBottom: isWide ? 18 : (isSmallDevice ? 14 : 16),
                   }}
                 />
               ))}
             </View>
-          )}
-
-          {/* =====================================================================
-              EMPTY SEARCH / FILTER STATE
-             ===================================================================== */}
-          {!loading && !(error && sarees.length === 0) && filteredProducts.length === 0 && (
-            <View
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingVertical: 50,
-                paddingHorizontal: 24,
-              }}>
+          ) : (
+            <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 50, paddingHorizontal: 24 }}>
               <View
                 style={{
                   width: 72,
@@ -469,32 +562,13 @@ function CollectionsScreen({ navigation, route }) {
                 }}>
                 <Icon name="search-outline" size={32} color="#8F8B98" />
               </View>
-              <Text
-                style={{
-                  fontFamily: 'Comfortaa-Bold',
-                  fontSize: 16,
-                  color: '#161413',
-                  marginBottom: 6,
-                  textAlign: 'center',
-                }}>
-                No Weaves Found
-              </Text>
-              <Text
-                style={{
-                  fontFamily: 'Comfortaa-Medium',
-                  fontSize: 12.5,
-                  color: '#7C756B',
-                  textAlign: 'center',
-                  lineHeight: 18,
-                  marginBottom: 20,
-                }}>
-                We couldn't find matching sarees for your current search or filters. Try adjusting your selections.
+              <Text style={{ fontFamily: 'Comfortaa-Bold', fontSize: 16, color: '#161413', marginBottom: 10 }}>
+                No Bangles Found
               </Text>
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => {
-                  setActiveCategory('all');
-                  setActiveQuickChip('all');
+                  setBangleCategory('all');
                   setSearchQuery('');
                 }}
                 style={{
@@ -503,19 +577,284 @@ function CollectionsScreen({ navigation, route }) {
                   paddingVertical: 10,
                   borderRadius: 22,
                 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Comfortaa-Bold',
-                    fontSize: 12.5,
-                    color: '#FFFFFF',
-                  }}>
-                  Clear All Filters
+                <Text style={{ fontFamily: 'Comfortaa-Bold', fontSize: 12.5, color: '#FFFFFF' }}>
+                  Reset Filters
                 </Text>
               </TouchableOpacity>
             </View>
           )}
-        </View>
-      </Animated.ScrollView>
+        </Animated.ScrollView>
+      ) : (
+        /* =========================================================================
+            2. SCROLLABLE CATALOG FEED WITH STICKY 2ND FILTER BAR
+           ========================================================================= */
+        <Animated.ScrollView
+          ref={mainScrollRef}
+          style={{ flex: 1 }}
+          stickyHeaderIndices={[1]}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={true}
+          overScrollMode="always"
+          contentContainerStyle={{
+            paddingBottom: 130, // Clearance for floating bottom navigation bar
+          }}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={handleScroll}
+          bounces={true}>
+          {/* =====================================================================
+            [CHILD 0] CATEGORY STORY BUTTONS (Shared Identical Component with HomeScreen)
+           ===================================================================== */}
+          <View style={{ paddingTop: 8, marginBottom: 14 }}>
+            <CategoryStoryBar
+              categories={categories}
+              activeCategory={activeCategory}
+              onSelectCategory={setActiveCategory}
+              contentContainerStyle={{
+                paddingHorizontal: hPadding,
+              }}
+            />
+          </View>
+
+          {/* =====================================================================
+            [CHILD 1] 2ND FILTER BAR & SORT STRIP (STICKY: GETS FIXED ON TOP WHEN SCROLLED)
+           ===================================================================== */}
+          <View
+            style={{
+              paddingTop: 6,
+              paddingBottom: 8,
+              zIndex: 10,
+            }}>
+            <ScrollView
+              horizontal
+              nestedScrollEnabled={true}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{
+                paddingHorizontal: hPadding,
+                gap: 8,
+              }}>
+              {/* Sort Pill */}
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => {
+                  setSortBy((prev) => {
+                    if (prev === 'featured') return 'price_asc';
+                    if (prev === 'price_asc') return 'price_desc';
+                    return 'featured';
+                  });
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 13,
+                  paddingVertical: 7,
+                  borderRadius: 20,
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#E8E4DC',
+                  gap: 5,
+                }}>
+                <Icon name="swap-vertical" size={13.5} color={colours.saffron || '#BF5B21'} />
+                <Text
+                  style={{
+                    fontFamily: 'Manrope-Bold',
+                    fontSize: 12.8,
+                    color: '#161413',
+                    letterSpacing: -0.2,
+                  }}>
+                  {SORT_OPTIONS.find((s) => s.id === sortBy)?.label}
+                </Text>
+              </TouchableOpacity>
+
+              {/* Quick Filter Chips */}
+              {QUICK_CHIPS.map((chip) => {
+                const isChipActive = activeQuickChip === chip.id;
+                return (
+                  <TouchableOpacity
+                    key={chip.id}
+                    activeOpacity={0.75}
+                    onPress={() => setActiveQuickChip(chip.id)}
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 7,
+                      borderRadius: 20,
+                      backgroundColor: isChipActive
+                        ? colours.saffronSoft || '#FDF2EB'
+                        : '#FFFFFF',
+                      borderWidth: 1,
+                      borderColor: isChipActive
+                        ? colours.saffron || '#BF5B21'
+                        : '#E8E4DC',
+                    }}>
+                    <Text
+                      style={{
+                        fontFamily: 'Manrope-Bold',
+                        fontSize: 12.8,
+                        letterSpacing: -0.2,
+                        color: isChipActive
+                          ? colours.saffron || '#BF5B21'
+                          : '#443D34',
+                      }}>
+                      {chip.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* =====================================================================
+            [CHILD 2] SCROLLABLE CONTENT (Products Grid Below)
+           ===================================================================== */}
+          <View style={{ paddingTop: 4 }}>
+            {/* Active Category / Filter Reset Strip */}
+            {(activeCategory !== 'all' || activeQuickChip !== 'all' || searchQuery.length > 0) && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  paddingHorizontal: hPadding,
+                  marginBottom: 8,
+                }}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setActiveCategory('all');
+                    setActiveQuickChip('all');
+                    setSearchQuery('');
+                    setSortBy('featured');
+                  }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Manrope-Bold',
+                      fontSize: 12,
+                      color: colours.saffron || '#BF5B21',
+                    }}>
+                    Reset All
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* =====================================================================
+              PRODUCT FEED (Clean Responsive Saree Grid with Generous Gaps)
+             ===================================================================== */}
+            {loading && sarees.length === 0 ? (
+              <SectionLoader message="Loading collection..." minHeight={260} />
+            ) : error && sarees.length === 0 ? (
+              <View style={{ paddingHorizontal: hPadding, paddingVertical: 40, alignItems: 'center' }}>
+                <Text
+                  onPress={refresh}
+                  style={{
+                    fontFamily: 'Manrope-SemiBold',
+                    fontSize: 13,
+                    color: colours.blue,
+                    textAlign: 'center',
+                  }}>
+                  {error} Tap to retry.
+                </Text>
+              </View>
+            ) : (
+              <View
+                style={{
+                  paddingHorizontal: hPadding,
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  justifyContent: responsiveColumns > 1 ? 'space-between' : 'flex-start',
+                  rowGap: isSmallDevice ? 12 : 14,
+                }}>
+                {filteredProducts.map((item) => (
+                  <SareeProductCard
+                    key={`${item.id}-${cardLayout}`}
+                    product={item}
+                    cardWidth={cardWidth}
+                    isWishlisted={!!wishlist[item.id]}
+                    onPress={openProduct}
+                    onTryOn={(prod) => {
+                      setTryOnConfirmSaree(prod);
+                    }}
+                    onToggleWishlist={toggleWishlist}
+                    style={{
+                      marginBottom: isWide ? 18 : (isSmallDevice ? 14 : 16),
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+
+            {/* =====================================================================
+              EMPTY SEARCH / FILTER STATE
+             ===================================================================== */}
+            {!loading && !(error && sarees.length === 0) && filteredProducts.length === 0 && (
+              <View
+                style={{
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingVertical: 50,
+                  paddingHorizontal: 24,
+                }}>
+                <View
+                  style={{
+                    width: 72,
+                    height: 72,
+                    borderRadius: 36,
+                    backgroundColor: '#F4EFE6',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 16,
+                  }}>
+                  <Icon name="search-outline" size={32} color="#8F8B98" />
+                </View>
+                <Text
+                  style={{
+                    fontFamily: 'Comfortaa-Bold',
+                    fontSize: 16,
+                    color: '#161413',
+                    marginBottom: 6,
+                    textAlign: 'center',
+                  }}>
+                  No Weaves Found
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: 'Comfortaa-Medium',
+                    fontSize: 12.5,
+                    color: '#7C756B',
+                    textAlign: 'center',
+                    lineHeight: 18,
+                    marginBottom: 20,
+                  }}>
+                  We couldn't find matching sarees for your current search or filters. Try adjusting your selections.
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    setActiveCategory('all');
+                    setActiveQuickChip('all');
+                    setSearchQuery('');
+                  }}
+                  style={{
+                    backgroundColor: colours.saffron || '#BF5B21',
+                    paddingHorizontal: 22,
+                    paddingVertical: 10,
+                    borderRadius: 22,
+                  }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Comfortaa-Bold',
+                      fontSize: 12.5,
+                      color: '#FFFFFF',
+                    }}>
+                    Clear All Filters
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </Animated.ScrollView>
+      )}
 
       {/* =========================================================================
           3. PRODUCT QUICK VIEW BOTTOM SHEET
@@ -802,6 +1141,97 @@ function CollectionsScreen({ navigation, route }) {
               </TouchableOpacity>
             </View>
           </>
+        ) : null}
+      </BottomSheet>
+
+      {/* Visual-Only Bangle Quick Preview Sheet */}
+      <BottomSheet
+        visible={!!selectedBangle}
+        onClose={() => setSelectedBangle(null)}
+        title={selectedBangle?.title || 'Bangle'}
+        maxHeight="70%">
+        {selectedBangle ? (
+          <View style={{ paddingHorizontal: 18, paddingBottom: 20 }}>
+            <View
+              style={{
+                width: '100%',
+                aspectRatio: 16 / 10,
+                borderRadius: 18,
+                overflow: 'hidden',
+                backgroundColor: '#F8F4EA',
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: '#EDE6D6',
+              }}>
+              {selectedBangle.image ? (
+                <Image
+                  source={selectedBangle.image}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <BangleArtwork bangle={selectedBangle} idPrefix={`modal_${selectedBangle.id}_`} />
+              )}
+            </View>
+
+            {selectedBangle.price ? (
+              <Text
+                style={{
+                  fontFamily: 'Manrope-Bold',
+                  fontSize: 20,
+                  color: '#161413',
+                  letterSpacing: -0.3,
+                  marginBottom: 14,
+                }}>
+                {selectedBangle.price}
+              </Text>
+            ) : null}
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => toggleSavedBangle(selectedBangle.id)}
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: '#EDE9E2',
+                }}>
+                <Icon
+                  name={savedBangles[selectedBangle.id] ? 'heart' : 'heart-outline'}
+                  size={20}
+                  color={savedBangles[selectedBangle.id] ? (colours.saffron || '#BF5B21') : '#161413'}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={() => {
+                  const target = selectedBangle;
+                  setSelectedBangle(null);
+                  openBangleTryOn(target);
+                }}
+                style={{
+                  flex: 1,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: colours.saffron || '#BF5B21',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}>
+                <Icon name="sparkles" size={15} color="#FFFFFF" />
+                <Text style={{ fontFamily: 'Manrope-Bold', fontSize: 13.5, color: '#FFFFFF' }}>
+                  Try On on Hand
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         ) : null}
       </BottomSheet>
 

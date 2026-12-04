@@ -83,7 +83,7 @@ function TryOnConfirmModal({ visible = false, saree = null, onConfirm, onCancel 
                 )}
                 <View style={styles.previewInfo}>
                   <Text style={styles.sareeTitle} numberOfLines={1}>
-                    {dash(saree.title || saree.name || 'Pure Silk Saree')}
+                    {dash(saree.title || saree.name)}
                   </Text>
                   {saree.weave || saree.fabric ? (
                     <Text style={styles.sareeSubtitle} numberOfLines={1}>

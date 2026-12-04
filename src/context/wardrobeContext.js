@@ -148,4 +148,3 @@ export const useWishlist = useWardrobe;
 export const WishlistProvider = WardrobeProvider;
 
 export default WardrobeContext;
-

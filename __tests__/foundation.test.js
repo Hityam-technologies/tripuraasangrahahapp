@@ -1,11 +1,17 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import NetInfo from '@react-native-community/netinfo';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CartProvider, useCart } from '../src/context/cartContext';
 import { PopupProvider, usePopup } from '../src/context/popupContext';
 import { OrdersProvider, useOrders } from '../src/context/ordersContext';
 import { NetworkProvider, probeInternet, useNetwork } from '../src/context/networkContext';
-import { originalMediaUrl } from '../src/api/media';
+import { AuthProvider } from '../src/context/authContext';
+import { BanglesProvider, MAX_WRIST_STACK, useBangles } from '../src/context/banglesContext';
+import BangleHandCanvas from '../src/components/bangleHandCanvas';
+import BangleTryOnStudio from '../src/components/bangleTryOnStudio';
+import { originalMediaUrl, presentBangle } from '../src/api/media';
+import * as apiClient from '../src/api/client';
 
 describe('Cart Foundation and Context', () => {
   const mockSaree1 = {
@@ -126,7 +132,7 @@ describe('Popup Foundation and Context', () => {
         title: 'Remove Item',
         message: 'Are you sure?',
         destructive: true,
-        onConfirm: () => {},
+        onConfirm: () => { },
       });
     });
 
@@ -259,7 +265,7 @@ describe('Network Reachability and APK Fallback', () => {
     });
     jest.spyOn(NetInfo, 'addEventListener').mockImplementation((cb) => {
       listener = cb;
-      return () => {};
+      return () => { };
     });
 
     global.fetch = jest.fn(async () => ({ status: 204 }));
@@ -319,7 +325,7 @@ describe('Network Reachability and APK Fallback', () => {
     });
     jest.spyOn(NetInfo, 'addEventListener').mockImplementation((cb) => {
       listener = cb;
-      return () => {};
+      return () => { };
     });
 
     global.fetch = jest.fn(async () => {
@@ -358,6 +364,114 @@ describe('Network Reachability and APK Fallback', () => {
     });
     expect(retryResult).toBe(true);
     expect(networkApi.isOffline).toBe(false);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+});
+
+describe('Bangles Visual UI and Hand Try-On Simulator', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('presentBangle normalizes visual admin assets and price without fake specs', () => {
+    const normalized = presentBangle({
+      id: 'bangle-99',
+      title: 'Kundan Gold Kada',
+      price: 5500,
+      category: 'kundan',
+      motif: 'kundan',
+      bandThickness: 'kada',
+      images: ['https://ik.imagekit.io/ts/bangles/kundan.png'],
+      overlayUrl: 'https://ik.imagekit.io/ts/bangles/kundan-wrist.png',
+    });
+
+    expect(normalized.id).toBe('bangle-99');
+    expect(normalized.title).toBe('Kundan Gold Kada');
+    expect(normalized.price).toBe('₹5,500');
+    expect(normalized.numericPrice).toBe(5500);
+    expect(normalized.category).toBe('kundan');
+    expect(normalized.isAdminAsset).toBe(true);
+    expect(normalized.overlayImage).toBeTruthy();
+    expect(normalized.description).toBeUndefined();
+  });
+
+  test('BanglesProvider supports stacking, reordering, saving bangles, and rendering Hand Simulator', async () => {
+    jest.spyOn(apiClient, 'apiCall').mockResolvedValue({ success: false });
+    jest.spyOn(apiClient, 'restoreSession').mockResolvedValue(null);
+    let bangleApi;
+
+    function BangleConsumer() {
+      bangleApi = useBangles();
+      return null;
+    }
+
+    let tree;
+    await act(async () => {
+      tree = renderer.create(
+        <SafeAreaProvider
+          initialMetrics={{
+            frame: { x: 0, y: 0, width: 390, height: 844 },
+            insets: { top: 0, left: 0, right: 0, bottom: 0 },
+          }}>
+          <AuthProvider>
+            <PopupProvider>
+              <BanglesProvider>
+                <BangleConsumer />
+                <BangleHandCanvas />
+                <BangleTryOnStudio />
+              </BanglesProvider>
+            </PopupProvider>
+          </AuthProvider>
+        </SafeAreaProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(bangleApi.bangles.length).toBeGreaterThan(0);
+    expect(bangleApi.stack.length).toBe(1);
+
+    act(() => {
+      bangleApi.addBangleToStack('royal-kundan-kangan');
+    });
+    expect(bangleApi.stack.length).toBe(2);
+    expect(bangleApi.stack[1].bangleId).toBe('royal-kundan-kangan');
+
+    const secondUid = bangleApi.stack[1].uid;
+    act(() => {
+      bangleApi.moveSlot(secondUid, -1);
+    });
+    expect(bangleApi.stack[0].bangleId).toBe('royal-kundan-kangan');
+
+    act(() => {
+      bangleApi.toggleSavedBangle('royal-kundan-kangan');
+      bangleApi.setSkinToneId('caramel');
+      bangleApi.setWristSize('2.6');
+      bangleApi.toggleSaveCurrentBangleLook();
+    });
+
+    expect(bangleApi.savedBangleItems.map((i) => i.id)).toContain('royal-kundan-kangan');
+    expect(bangleApi.savedBangleLooks.length).toBe(1);
+    expect(bangleApi.isCurrentBangleLookSaved).toBe(true);
+
+    act(() => {
+      bangleApi.applyPresetComposition(Array(12).fill('marigold-glass-choodi'));
+    });
+    expect(bangleApi.stack.length).toBe(MAX_WRIST_STACK);
+
+    act(() => {
+      bangleApi.undoStack();
+    });
+    expect(bangleApi.stack.length).toBe(2);
+
+    act(() => {
+      bangleApi.clearStack();
+    });
+    expect(bangleApi.stack.length).toBe(0);
 
     act(() => {
       tree.unmount();
